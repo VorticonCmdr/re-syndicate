@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101718" />
+    <title>Syndicate · Asset Archive</title>
+  </head>
+  <body>
+    <header class="masthead">
+      <a class="brand" href="./viewer.html"
+        ><span class="mark">S</span
+        ><span>SYNDICATE <small>ASSET ARCHIVE</small></span></a
+      ><span class="edition-label">1993 / 1994 · BULLFROG</span
+      ><span class="local-badge"><i></i> LOCAL FILES ONLY</span>
+    </header>
+    <section class="source-bar">
+      <div>
+        <span class="eyebrow">SOURCE</span
+        ><strong id="source-name">No disc loaded</strong
+        ><small id="source-detail"
+          >Open your original CD image to explore the archive.</small
+        >
+      </div>
+      <div class="source-actions">
+        <button id="load-local" class="primary" hidden>Load game/CD</button
+        ><button id="open-disc">Open CD image</button
+        ><button id="open-folder" class="quiet">Open folder</button
+        ><input id="disc-input" type="file" accept=".bin,.iso" hidden /><input
+          id="folder-input"
+          type="file"
+          webkitdirectory
+          multiple
+          hidden
+        />
+      </div>
+    </section>
+    <div class="workspace">
+      <aside class="sidebar">
+        <div class="library-heading">
+          <span class="eyebrow">LIBRARY</span
+          ><span id="file-count">0 files</span>
+        </div>
+        <label class="sr-only" for="profile">Asset set</label
+        ><select id="profile">
+          <option value="">All disc files</option></select
+        ><label class="search"
+          ><span>⌕</span
+          ><input
+            id="search"
+            type="search"
+            placeholder="Search filenames…"
+            aria-label="Search assets"
+        /></label>
+        <nav id="categories" aria-label="Asset categories"></nav>
+        <div class="list-heading"><span>FILE</span><span>SIZE</span></div>
+        <div
+          id="files"
+          class="file-list"
+          role="list"
+          aria-label="Game assets"
+        ></div>
+        <footer class="sidebar-footer">
+          Original bytes. Browser decoders.<br />Nothing leaves your computer.
+        </footer>
+      </aside>
+      <main id="main">
+        <div id="welcome" class="welcome">
+          <span class="eyebrow">THE ORIGINAL ARCHIVE</span>
+          <h1>Every pixel.<br />Every sound.<br /><em>From the disc.</em></h1>
+          <p>
+            Explore Syndicate and American Revolt’s graphics, worlds,
+            animations, and audio using the original game files.
+          </p>
+          <div class="welcome-grid">
+            <div>
+              <b>01</b><strong>Open the source</strong
+              ><span
+                >Select your single-track Mode 1 BIN or ISO, or an extracted
+                data folder.</span
+              >
+            </div>
+            <div>
+              <b>02</b><strong>Browse the assets</strong
+              ><span
+                >Choose an edition, then inspect images, maps, sounds, music,
+                and file data.</span
+              >
+            </div>
+          </div>
+          <p class="welcome-note">
+            For local development, place the original image at
+            <code>game/CD/Syndicate.bin</code>. The game folder is excluded from
+            Git and production builds.
+          </p>
+        </div>
+        <section id="asset" hidden>
+          <div class="asset-heading">
+            <div>
+              <span id="asset-kind" class="eyebrow"></span>
+              <h1 id="asset-name"></h1>
+              <p id="asset-path"></p>
+            </div>
+            <div class="asset-tools">
+              <button id="download">Save original</button
+              ><button id="download-decoded">Save decoded</button>
+            </div>
+          </div>
+          <div id="metadata" class="metadata"></div>
+          <div class="tabs" role="tablist" aria-label="Asset view">
+            <button id="preview-tab" role="tab" aria-selected="true">
+              Preview</button
+            ><button id="bytes-tab" role="tab" aria-selected="false">
+              Bytes
+            </button>
+          </div>
+          <div id="preview" class="preview"></div>
+          <pre id="hex" class="hex" hidden></pre>
+        </section>
+        <div id="status" role="status" aria-live="polite"></div>
+      </main>
+    </div>
+    <script type="module" src="/src/viewer.js"></script>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+# Original game distribution and CD images (supplied locally)
+/game/
+
+# Dependencies and build output
+/node_modules/
+/dist/
+
+# Local tooling and OS metadata
+.DS_Store
+__pycache__/
+*.pyc
+/test-results/
+/playwright-report/
+.env
+.env.local
