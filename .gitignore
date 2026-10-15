@@ -13,3 +13,10 @@ __pycache__/
 /playwright-report/
 .env
 .env.local
+
+# Ghidra project (contains the game's code)
+/ghidra/
+/drafts/
+
+# Claude Code agent worktrees (full working copies)
+/.claude/worktrees/

@@ -1,0 +1,43 @@
+# Open unknowns
+
+Every engine fact not yet established is an `UNKNOWN_<ID>`. A row closes only when the main session or the user records a `[PROVEN]` (live) or `[STATIC]` (binary-cited) entry in [ledger.md](ledger.md). `[WF]` leads ([leads-wf.md](leads-wf.md)) never close a row.
+
+| ID | Question | Method | Status |
+| --- | --- | --- | --- |
+| `UNKNOWN_EXE_ROOT` | Which executable (INTRO/SINTRO/MAIN/SMAIN) runs for which data root, and what selects MAIN vs SMAIN within one root | Trace launcher EXEC calls for the other launcher choices and sound settings | partly: base + stock config → `SYNDICAT\MAIN.EXE` [PROVEN] |
+| `UNKNOWN_GHIDRA_IMAGE` | Are the bytes imported into Ghidra identical to the running code? | Live diff | resolved for MAIN.EXE object 1 [PROVEN]; SMAIN and SINTRO not yet run |
+| `UNKNOWN_LE_BASE` | Live linear address of each LE object of MAIN.EXE under DOS/4GW | Signature scan plus live-vs-relocated diff | resolved for the launcher path [PROVEN] |
+| `UNKNOWN_LAUNCH_ARGS` | Where `/c0 /iirq7 /idma1 /iio220` come from, and what `/c0` selects (possibly MAIN vs SMAIN) | INT 21h/3Dh trace during a launcher run; vary `BLASTER` | open |
+| `UNKNOWN_ORACLE_BOOT` | Canonical oracle boot | Chosen and proven: see ledger "Canonical oracle boot" | resolved |
+| `UNKNOWN_LE_BASE_STABILITY` | Are the object bases the same on every boot and launch path? | Stable across two cold canonical boots; differ on the launcher path (expected). Re-run `tools/le-bases.js` whenever the boot changes | resolved for canonical boot |
+| `UNKNOWN_TICK_SOURCE` | Is the game loop driven by PIT/IRQ0 or by frames, and what is the tick rate? | Done: PIT timer service, game callback 72 Hz, counter `0x214B08` [PROVEN]. Still open: how the main loop consumes `0x214B08`/`0x214B80`/`0x214B64` (is one sim step = one count?) → `UNKNOWN_TICK_CONSUMER` | partly |
+| `UNKNOWN_TICK_CONSUMER` | How the game loop consumes the tick counter and flag | `0x1CC840` paces on `0x214B80` against `[0x209334]` [STATIC]. Open: its callers and game mode; whether the sim advances exactly one step per pacer call; the other readers of `0x214B08` (`0x1DB4D0`, `0x1C4610`, `0x1C44F0`, `0x1C4540`, `0x1EBFB0`) and of flag `0x214B64` (`0x1DF39F`) | open |
+| `UNKNOWN_SPEED_KEYS` | Which keys set bytes `0x2122EF`..`0x2122F3` (delay ±, toggles) | Xrefs; live key presses | open |
+| `UNKNOWN_SOUND_FLAGS` | What `0x214B79` / `0x214B7A` mean and what sets them (they pick the 72 Hz vs 72.8 Hz path) | Xrefs; vary sound config | open |
+| `UNKNOWN_TICK_ORDER` | Order of subsystem updates within a tick | Ghidra call graph; live step-through | open |
+| `UNKNOWN_RNG` | RNG function, state and seeding | Formula and state [PROVEN]; seeding by level-file word 0 strongly indicated (218 steps), not yet watched. Open: the RNG also runs before any level load (2268 at the title), so menu-side consumers exist; whether anything reseeds mid-mission | mostly resolved |
+| `UNKNOWN_RNG_CONSUMERS` | Every RNG caller, including render and sound | 73 direct callers of `0x1C4E50` listed [STATIC]; classify each (sim vs presentation); sweep for inline LCG use; live per-caller hit counts | open |
+| `UNKNOWN_INPUT_LATCH` | Where and when mouse/keyboard input is read relative to the mission pass | Mouse: no per-pass polling [PROVEN]; position lands in `0x2093C0`/`0x2093C2` within the injected pass [PROVEN]. Open: callback address; button/click path; keyboard (INT 9 hook?); proof that an injected event is always consumed in the same pass (repeat run) | partly |
+| `UNKNOWN_UI_STATE` | Which state outside the level block belongs to the simulation and must be in the replay diff (per-player records near `0x2124CC`, `0x214600`; input globals) | Diff full objects 2+4 across replay runs | open |
+| `UNKNOWN_LEVEL_BASE` | Runtime address of the loaded 116,010-byte GAME region | `0x218138` [PROVEN] (mission 1 = GAME01) | resolved |
+| `UNKNOWN_FRONTEND_STATE` | Location of money, research, cybernetics, roster; save layout | Live `mem_diff` around menu actions; compare with `game/SYND/SAVE*` | open |
+| `UNKNOWN_NET_PROTOCOL` | Original NetBIOS message format | Two DOSBox instances over IPX | open |
+| `UNKNOWN_NET_CADENCE` | Lockstep / input-exchange cadence | Same | open |
+| `UNKNOWN_HARNESS_SYNC` | Deterministic per-pass sync for record/replay | Sync `0x1C428E`, snapshot reset and input at sync points all [PROVEN] deterministic. Open: keyboard input; state outside objects 2+4 (heap); the 8 s real-time timer | mostly resolved |
+| `UNKNOWN_SIM_BOUNDARY` (see ledger [WF] row: 0x1D12F0 presentation-only; 0x1C5ED0, 0x1D1480 integrated [PROVEN]; 0x1E1110 still to port) | Which globals written by `0x1D12F0`, `0x1D1480`, `0x1E1110`, `0x1C5ED0`, `0x1C9B40` feed later simulation (vs presentation only) | Static reads of those addresses from sim code; segment checks with those calls skipped | open |
+| `UNKNOWN_ORDERS` | How `0x1D9590` turns input into pedestrian orders (7 level bytes per click) | Port + segment conformance | open |
+| `UNKNOWN_ORDER_SOURCE` | What writes the order records 0x214604+14i (codes, x/y/z) from mouse/keyboard input | Lead: segment-effects shows `0x1E08B0` changing `0x214604..` [PROVEN change, writer not yet ported]; pass-head draft in progress | open |
+| `UNKNOWN_MOUSE_CALLBACK` (resolved: 0x1DF2C0 [STATIC], decoding half ported, events recorded [PROVEN]) | Address and behaviour of the game's mouse event callback (writes 0x2093C0/C2, 0x20908C/90, button state) — needed to turn host input into the same globals | INT 33h AX=0Ch install site; execute breakpoint after injected move | open |
+| `UNKNOWN_HEAP_ENV` | Mission start needs allocator addresses, heap bookkeeping and 2 RNC over-read bytes from the recording. Port Watcom malloc from boot, or prove these values never affect behaviour beyond the stored pointers | Static: uses of the stored pointers; RNC over-read: which output bytes depend on them | open |
+| `UNKNOWN_BLIT_DISPATCH` | Behaviour of HSPR-0.TAB records with w = 0 (the original jumps into blitter table bytes) | Live trace reaching such a sprite | open |
+| `UNKNOWN_BLIT_SRC_OOB` | Sprite source reads past the end of HSPR-0.DAT (heap contents in the original) | Find whether any reachable sprite does so | open |
+| `UNKNOWN_RESEARCH_ITEM0` | Initial value of the uninitialised stack byte `[EBP+0x72]` in the research screen `0x1E8B00` (defaults to 0 in the port) | Live recording of the research screen entry | open |
+| `UNKNOWN_DD_BASES` | American Revolt MAIN object bases (predicted obj1 0x1C4030, obj2 0x206030, obj4 0x220030) | `tools/le-bases.js` after the DATADISK launch | **resolved 2026-10-14** [PROVEN] one cold canonical boot (`canonical-boot.mjs --datadisk`): obj1 0x1C58B0, obj2 0x2078B0, obj3 0x190B30, obj4 0x2218B0; the prediction is off by +0x1880 for objects 1, 2, 4 (ledger) |
+| `UNKNOWN_DD_OUTSIDE` | Bytes 0x23E650..0x23E65F past the DD data end, read by 0x1CA246 (stale EDI) in dd-alaska passes 2 and 18 | live DD read at that pass (base counterpart 0x234DD0..DF is [PROVEN] 0) | **resolved 2026-10-14** [PROVEN] 0 at all 150 passes of dd-c0 (ledger) |
+| `UNKNOWN_DD_STACK` | DD sync-point ESP (dead-stack exclusion in replay-pass assumes obj2 end − 0xD8 = 0x220DA8) | read ESP at a DD 0x1C5AEC stop | **resolved 2026-10-14** [PROVEN] ESP = 0x220DA8 at all 150 sync stops of dd-c0 |
+| `UNKNOWN_DD_ESP_BOOT` | DD main ESP at boot (`x217dc4` counterpart; estimate 0x220DB8) | live read at the DD boot sync point | open |
+| `UNKNOWN_NET_SELF_NCB` | Base 0x1D9540 counts the own NCB's session too; in a 2-player base game one side may count 1 and quit on pass 1 (possible original defect) | live two-machine NetBIOS oracle (not available; user decision: static port) | open |
+| `UNKNOWN_NET_REACH` | Whether base multiplayer is reachable at all (no direct refs to 0x1DE500 / 0x1DD7C0 found by rel32/abs32 scan) | indirect-call analysis; live | open |
+| `UNKNOWN_DD_X214B3C` | DD address of base 0x214B3C: the operand vote (2/2) puts it at 0x21DB57, the same address as the network flag x214b75; DD mission start tests x214b75 where base tests x214b3c | static re-check of every 0x214B3C site in base vs DD | open |
+| `UNKNOWN_AI_STALE_234DDA` | Byte at linear 0x234DDA (outside MAIN's objects) read by the AI tail at `0x1CA246` through a stale EDI for new AI slots; `== 1` takes a path | Dump it live at the first `0x1CA246` hit of an AI mission and later | open (0 at the boot stage, not at the hit) |
+| `UNKNOWN_HPAL00` | Country 24's mission selects HPAL00.DAT, which is not on the CD | Live: what MAIN loads/does for that mission | **resolved 2026-10-14**: open-failure path of 0x1CF1D0 (ledger) |
