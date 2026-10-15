@@ -1,0 +1,128 @@
+[
+ {
+  "at": "start",
+  "delay_ms": 4000,
+  "events": [
+   {
+    "key": "KBD_esc",
+    "pressed": true
+   },
+   {
+    "key": "KBD_esc",
+    "pressed": false,
+    "delay_ms": 150
+   }
+  ]
+ },
+ {
+  "at": "newgame",
+  "hit": 1,
+  "delay_ms": 15000,
+  "events": [
+   {
+    "type": "mouse_button",
+    "button": "left",
+    "pressed": true
+   },
+   {
+    "type": "mouse_button",
+    "button": "left",
+    "pressed": false,
+    "delay_ms": 300
+   }
+  ]
+ },
+ {
+  "at": "enterScreen",
+  "hit": 1,
+  "delay_ms": 12000,
+  "events": [
+   {
+    "type": "mouse_move",
+    "x_abs": 260,
+    "y_abs": 176
+   },
+   {
+    "type": "mouse_button",
+    "button": "left",
+    "pressed": true,
+    "delay_ms": 400
+   },
+   {
+    "type": "mouse_button",
+    "button": "left",
+    "pressed": false,
+    "delay_ms": 400
+   }
+  ]
+ },
+ {
+  "at": "mapFrame",
+  "hit": 150,
+  "events": [
+   {
+    "type": "mouse_move",
+    "x_abs": 60,
+    "y_abs": 360
+   },
+   {
+    "type": "mouse_button",
+    "button": "left",
+    "pressed": true,
+    "delay_ms": 400
+   },
+   {
+    "type": "mouse_button",
+    "button": "left",
+    "pressed": false,
+    "delay_ms": 400
+   }
+  ]
+ },
+ {
+  "at": "briefFrame",
+  "hit": 150,
+  "events": [
+   {
+    "type": "mouse_move",
+    "x_abs": 80,
+    "y_abs": 360
+   },
+   {
+    "type": "mouse_button",
+    "button": "left",
+    "pressed": true,
+    "delay_ms": 400
+   },
+   {
+    "type": "mouse_button",
+    "button": "left",
+    "pressed": false,
+    "delay_ms": 400
+   }
+  ]
+ },
+ {
+  "at": "teamFrame",
+  "hit": 150,
+  "events": [
+   {
+    "type": "mouse_move",
+    "x_abs": 70,
+    "y_abs": 360
+   },
+   {
+    "type": "mouse_button",
+    "button": "left",
+    "pressed": true,
+    "delay_ms": 400
+   },
+   {
+    "type": "mouse_button",
+    "button": "left",
+    "pressed": false,
+    "delay_ms": 400
+   }
+  ]
+ }
+]

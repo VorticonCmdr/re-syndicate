@@ -1,0 +1,4 @@
+[
+ { "at": "pass0", "hit": 20, "events": [{ "key": "KBD_esc", "pressed": true }, { "key": "KBD_esc", "pressed": false, "delay_ms": 150 }] },
+ { "at": "debrief", "hit": 1, "delay_ms": 15000, "events": [{ "type": "mouse_button", "button": "left", "pressed": true }, { "type": "mouse_button", "button": "left", "pressed": false, "delay_ms": 300 }] }
+]

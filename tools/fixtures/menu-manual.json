@@ -1,0 +1,1 @@
+[{"at":"start","delay_ms":4000,"events":[{"key":"KBD_esc","pressed":true},{"key":"KBD_esc","pressed":false,"delay_ms":150}]}]

@@ -1,0 +1,7 @@
+[
+ { "at": "start", "delay_ms": 3000, "events": [{ "key": "KBD_esc", "pressed": true }, { "key": "KBD_esc", "pressed": false, "delay_ms": 150 }] },
+ { "at": "debrief", "hit": 1, "delay_ms": 20000, "events": [{ "type": "mouse_move", "x_abs": 60, "y_abs": 360 }, { "type": "mouse_button", "button": "left", "pressed": true, "delay_ms": 400 }, { "type": "mouse_button", "button": "left", "pressed": false, "delay_ms": 400 }] },
+ { "at": "mapFrame", "hit": 80, "events": [{ "type": "mouse_move", "x_abs": 60, "y_abs": 360 }, { "type": "mouse_button", "button": "left", "pressed": true, "delay_ms": 400 }, { "type": "mouse_button", "button": "left", "pressed": false, "delay_ms": 400 }] },
+ { "at": "briefFrame", "hit": 80, "events": [{ "type": "mouse_move", "x_abs": 80, "y_abs": 360 }, { "type": "mouse_button", "button": "left", "pressed": true, "delay_ms": 400 }, { "type": "mouse_button", "button": "left", "pressed": false, "delay_ms": 400 }] },
+ { "at": "teamFrame", "hit": 80, "events": [{ "type": "mouse_move", "x_abs": 70, "y_abs": 360 }, { "type": "mouse_button", "button": "left", "pressed": true, "delay_ms": 400 }, { "type": "mouse_button", "button": "left", "pressed": false, "delay_ms": 400 }] }
+]
