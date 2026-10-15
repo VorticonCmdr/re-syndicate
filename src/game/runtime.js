@@ -976,9 +976,14 @@ export class Game {
     } catch (e) { this.renderError = e.message; return; }
     v.pal = world.palette;
     v.pixels.fill(0);
+    // The original draws the cursor into its one back buffer before the panel and the dirty world
+    // cells go to VGA (0x1D12F0); here the panel has its own buffer, so the cursor is drawn into a
+    // per-frame copy of it as well (the world renderer drew it into the world view).
+    let panelBack = v.scr.back;
+    try { panelBack = Uint8Array.from(v.scr.back); Panel.drawCursor(panelBack, v.A, m); } catch (e) { panelBack = v.scr.back; this.renderError = e.message; }
     for (let y = 0; y < 400; y++) {
       const row = (y + 40) * 640;
-      for (let x = 0; x <= 0x80; x++) v.pixels[row + x] = Panel.pixel(v.scr.back, x, y);
+      for (let x = 0; x <= 0x80; x++) v.pixels[row + x] = Panel.pixel(panelBack, x, y);
       for (let x = 0; x < 512; x++) v.pixels[row + 128 + x] = world.pixels[y * 512 + x];
     }
     this.mode = 12;

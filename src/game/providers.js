@@ -77,10 +77,22 @@ export class QueueInput {
   push(event) { this.queue.push(event); }
   // Put a segment's events back in front (the runtime retries a pass that had to wait for input).
   requeue(events) { this.queue.unshift(...events); }
+  // A segment ends before the first key or mouse-button release whose press is in the same batch:
+  // a browser tap can deliver both within one game pass, but in the original the release comes
+  // later than the code that polls the held state (the pass-head decoder fires the weapon only
+  // while the right button is still down), so the release is held back to the next segment.
   segment() {
     const q = this.queue;
     const down = new Set();
+    const pressed = new Set(); // mouse buttons pressed in this batch (INT 33h masks 2/8 = left/right down)
     for (let i = 0; i < q.length; i++) {
+      const mk = q[i].mask;
+      if (mk !== undefined) {
+        if (mk & 2) pressed.add(1);
+        if (mk & 8) pressed.add(2);
+        if (((mk & 4) && pressed.has(1)) || ((mk & 16) && pressed.has(2))) { if (i > 0) return { events: q.splice(0, i) }; }
+        continue;
+      }
       const k = q[i].key;
       if (k === undefined || k === 0xe0) continue;
       if (k < 0x80) { down.add(k); continue; }
