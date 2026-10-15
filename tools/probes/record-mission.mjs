@@ -22,6 +22,8 @@ const rootAt = argv.indexOf("--root"); // recorded into build.json (e.g. SB16/SY
 const rootArgs = rootAt >= 0 ? ["--root", argv.splice(rootAt, 2)[1]] : [];
 const inputAt = argv.indexOf("--input"); // oracle-trace input schedule (organic mouse/key events at passes)
 const inputArgs = inputAt >= 0 ? ["--input", argv.splice(inputAt, 2)[1]] : [];
+const modAt = argv.indexOf("--input-module"); // oracle-trace input computed from the live state
+if (modAt >= 0) inputArgs.push("--input-module", argv.splice(modAt, 2)[1]);
 const [country, passes, out] = argv;
 if (roster) execFileSync("node", ["tools/probes/roster.mjs", "restore", roster, "--build", buildId], { stdio: "inherit" });
 const post = (p, b) => fetch(api + p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.text());

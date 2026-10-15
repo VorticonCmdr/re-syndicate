@@ -47,6 +47,10 @@ const SEQ_STATUS = B.seq;
 // bytes)) and writes what it returns into memory, e.g. an order slot. Poked
 // passes are not organic input: they are recorded in trace.json as `poke` and
 // the pass dump already contains the poked bytes (per-pass replay stays valid).
+// --input-module m.js: default export (pass, data, {base, build}) -> dosbox input events or null,
+// called at every sync point with the dumped data region (test input computed from live state).
+const inputModuleAt = args.indexOf("--input-module");
+const inputModule = inputModuleAt >= 0 ? (await import(new URL(args.splice(inputModuleAt, 2)[1], `file://${process.cwd()}/`).href)).default : null;
 const pokeAt = args.indexOf("--poke");
 const poke = pokeAt >= 0 ? (await import(new URL(args.splice(pokeAt, 2)[1], `file://${process.cwd()}/`).href)).default : null;
 const pointsAt = args.indexOf("--points");
@@ -156,11 +160,14 @@ for (let pass = 0; pass < Number(count); pass++) {
   keys = [];
   afterDecoder = false; // a new pass: the next decoder call is still ahead
   seq = [];
-  if (schedule[pass]) {
-    await call("POST", "/input/sequence", { events: schedule[pass] });
-    rows.at(-1).input = schedule[pass];
+  // --input-module: input computed from the live state at this sync point (e.g. aimed fire).
+  const dyn = inputModule ? await inputModule(pass, data, { base: DATA, build: B }) : null;
+  const events = [...(schedule[pass] ?? []), ...(dyn ?? [])];
+  if (events.length) {
+    await call("POST", "/input/sequence", { events });
+    rows.at(-1).input = events;
   }
   await writeFile(`${out}/trace.json`, JSON.stringify(rows, null, 2)); // incremental: survives an aborted run
-  console.log(`${pass}\trng=${rows.at(-1).rng}\tebx=${rows.at(-1).ebx}\t${hash.slice(0, 16)}${schedule[pass] ? "\tinput" : ""}`);
+  console.log(`${pass}\trng=${rows.at(-1).rng}\tebx=${rows.at(-1).ebx}\t${hash.slice(0, 16)}${rows.at(-1).input ? "\tinput" : ""}`);
 }
 await writeFile(`${out}/trace.json`, JSON.stringify(rows, null, 2));
