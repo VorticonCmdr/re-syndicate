@@ -1,3 +1,6 @@
+import { Mem as PedMem, los1E4EE0, los1E50F0 } from "./peds.js";
+// Pedestrian context for the shot tests (as ai.js / step.js runPeds).
+const pedsCtx = (m, ctx) => ({ ...ctx.peds, map: ctx.mapFor(m.level.u16(113960)), data: { g: m.g, build: m.build, u8: (a) => m.u8(a) } });
 // Port of MAIN 0x1E1110 (mission-loop call at 0x1C42FC), drafted by a subagent
 // ([WF] tags), integrated by the main session; data-region effects on exercised
 // paths [PROVEN] by tools/replay-segment.js (ledger).
@@ -338,13 +341,19 @@ function cursorShape(m, ctx) {
     else if (((Math.trunc(h44 / PED_SIZE) >>> 3) | 0) === m.i16(m.g.x214b46)) other = true; // [WF] MAIN 0x1E0BE7..0x1E0BFE
     else if (m.u8(m.g.x22013e + h44 + 0xb) & 1) other = true; // [WF] MAIN 0x1E0C00
     else if (m.u16(ped + 0x44) === 0) si = 5; // [WF] MAIN 0x1E0C06..0x1E0C0D -> 0x1E0C42
-    else unported(0x1e0c2c, "0x1E4EE0 target check (hovered pedestrian, weapon selected)");
+    else { // [STATIC] MAIN 0x1E0C0F..0x1E0C3D: shot test from the agent to the hovered pedestrian
+      const range = m.i16(m.g.x20e6f2 + 2 * m.u8(m.g.x22013e + m.u16(ped + 0x44) + 0x19)); // weapon +0x19 -> range table 0x20E6F2
+      si = los1E4EE0(new PedMem(m.level), pedsCtx(m, ctx), ped, m.g.x22013e + h44, range) !== 0 ? 6 : 5; // [STATIC] MAIN 0x1E0C2C..0x1E0C42
+    }
     if (other) {
       const h42 = m.u16(m.g.x214b42); // [WF] MAIN 0x1E0C4C
       if (h42 !== 0) { // [WF] MAIN 0x1E0C56
         if (!(m.u8(m.g.x22013e + h42 + 0xb) & 1)) { // [WF] MAIN 0x1E0C62 (set: keep SI = 2)
           if (m.u16(ped + 0x44) === 0) si = 5; // [WF] MAIN 0x1E0C68..0x1E0C6F
-          else unported(0x1e0c8b, "0x1E50F0 target check (hovered vehicle, weapon selected)");
+          else { // [STATIC] MAIN 0x1E0C71..0x1E0C9C: shot test from the agent to the hovered vehicle
+            const range = m.i16(m.g.x20e6f2 + 2 * m.u8(m.g.x22013e + m.u16(ped + 0x44) + 0x19));
+            si = los1E50F0(new PedMem(m.level), pedsCtx(m, ctx), ped, m.g.x22013e + h42, range) !== 0 ? 6 : 5; // [STATIC] MAIN 0x1E0C8B..0x1E0C9C
+          }
         }
       } else if (m.u16(m.g.x214b4a) !== 0) si = 4; // [WF] MAIN 0x1E0C9E..0x1E0CA9 (0x1EE0A0 count: drawing only)
     }
