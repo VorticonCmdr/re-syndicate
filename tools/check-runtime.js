@@ -72,6 +72,7 @@ const tr = (a) => translate(build, a); // base data address -> this build's (thr
 const inputsArg = opt("--inputs", null);
 const fromSeqArg = opt("--from-seq", null); // start at a dumped enterScreen / pass0 / missionExit stop
 const fromDumpArg = opt("--from-dump", null); // start from a parked pass dump of another trace (the recording continues it)
+const savesDir = opt("--saves-dir", null); // original save files to compare with the slots the port wrote
 const mustDiffer = args.includes("--must-differ"); // negative control (e.g. --from-dump without its --poke): passes when a dump differs or the flow breaks
 const pokeArg = opt("--poke", null);
 // --poke-seq <file>: { poke: [{ seq, address, bytes, why }] } test input applied while parked at stop `seq`
@@ -460,6 +461,19 @@ async function run(label, dir, { startSeq = null, start = null, drop = null, sto
       break;
     }
   }
+  // --saves-dir <dir>: compare every save slot the port wrote with the original's file NN.GAM there.
+  let savesOk = true;
+  if (savesDir) {
+    for (const [slot, bytes] of game.ctx.saves.map ?? []) {
+      const f = `${savesDir}/${String(slot).padStart(2, "0")}.GAM`;
+      if (!existsSync(f)) { console.log(`   save slot ${slot}: no original file ${f}`); savesOk = false; continue; }
+      const orig = new Uint8Array(readFileSync(f));
+      let d = orig.length === bytes.length ? 0 : -1;
+      if (d === 0) for (let i = 0; i < orig.length; i++) if (orig[i] !== bytes[i]) d++;
+      console.log(`   save slot ${slot}: ${d === 0 ? "identical to" : d < 0 ? `length ${bytes.length} vs ${orig.length} of` : `${d} bytes differ from`} the original's ${f}`);
+      if (d !== 0) savesOk = false;
+    }
+  }
   const complete = rec.pos === rec.stops.length - 1; // every stop of the recording reached
   if (game.unusedStatuses) end += `; ${game.unusedStatuses} recorded sound statuses never read`;
   const sum = (k) => [...stats.values()].reduce((n, s) => n + s[k], 0);
@@ -472,7 +486,7 @@ async function run(label, dir, { startSeq = null, start = null, drop = null, sto
   // A recording that ends with the quit (menu8: MAIN exited to DOS after 0x1C4221) ends the run at
   // the runtime's quit phase with every stop reached; any other end must be the end of the recorded input.
   const quitEnd = rec.stops.at(-1)?.name === "frontendExit" && /^QUIT /.test(end ?? "");
-  return { exact, differing, firstDev, end, passes: game.passes, flow, ok: !differing && !flow && complete && !game.unusedStatuses && (quitEnd || /end of recorded input \(/.test(end ?? "")) };
+  return { exact, differing, firstDev, end, passes: game.passes, flow, ok: savesOk && !differing && !flow && complete && !game.unusedStatuses && (quitEnd || /end of recorded input \(/.test(end ?? "")) };
 }
 
 let failures = 0;
