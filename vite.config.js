@@ -5,9 +5,20 @@ import { resolve } from "node:path";
 // Development convenience only: no original assets enter the production build.
 function localCD() {
   const image = resolve("game/CD/Syndicate.bin");
+  const exe = resolve("game/exe/MAIN.EXE");
   return {
     name: "local-original-cd",
     configureServer(server) {
+      server.middlewares.use("/__local-game/exe", (request, response) => {
+        if (request.method !== "GET" || !existsSync(exe)) {
+          response.statusCode = 404;
+          response.end();
+          return;
+        }
+        response.setHeader("Content-Type", "application/octet-stream");
+        response.setHeader("Cache-Control", "no-store");
+        createReadStream(exe).on("error", () => response.destroy()).pipe(response);
+      });
       server.middlewares.use("/__local-game/cd", (request, response) => {
         if (!["GET", "HEAD"].includes(request.method) || !existsSync(image)) {
           response.statusCode = 404;
@@ -29,9 +40,12 @@ function localCD() {
 export default defineConfig({
   base: "./",
   plugins: [localCD()],
+  // game/ (CD image, traces with tens of thousands of dumps), drafts/, ghidra/ and agent worktrees
+  // are never served as modules; watching them kept the dev server busy.
+  server: { watch: { ignored: ["**/game/**", "**/drafts/**", "**/ghidra/**", "**/.claude/**"] } },
   build: {
     rollupOptions: {
-      input: { index: resolve("index.html"), viewer: resolve("viewer.html") },
+      input: { index: resolve("index.html"), viewer: resolve("viewer.html"), game: resolve("game.html") },
     },
   },
 });
