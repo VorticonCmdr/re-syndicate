@@ -46,5 +46,14 @@
  },
  "d217c12": {
   "why": "[WF] DD-only constant table: 50 country flag bytes; DD 0x1D9A80 (called at the end of DD new game, 0x1DA1F7) gives every flagged country the owner byte [g.x214b46] (0x1D9A95..0x1D9AAF); no base counterpart call in base new game 0x1D78B0"
+ },
+ "d211d90": {
+  "why": "[WF] DD-only backup block swapped with the live one by 0x206B89 (byte-swap, n&3==1 swaps n-1 bytes) at the DD world-map entry 0x1DE6ED..0x1DE748 when [0x20CB94] == 1, and read/written by DD save/load 0x1EF270/0x1EF390 (pushes at 0x1EF330..0x1EF356 / 0x1EF485..0x1EF4AB); research state backup of g.x2095c4 (0x1E9 bytes, swap at 0x1DE732..0x1DE743)"
+ },
+ "d211f7c": {
+  "why": "[WF] DD-only backup block swapped with the live one by 0x206B89 (byte-swap, n&3==1 swaps n-1 bytes) at the DD world-map entry 0x1DE6ED..0x1DE748 when [0x20CB94] == 1, and read/written by DD save/load 0x1EF270/0x1EF390 (pushes at 0x1EF330..0x1EF356 / 0x1EF485..0x1EF4AB); mods table backup of g.x2097b0 (0x2286 bytes, swap at 0x1DE71B..0x1DE72A; d211f84 = this + 8)"
+ },
+ "d2143f0": {
+  "why": "[WF] DD-only backup block swapped with the live one by 0x206B89 (byte-swap, n&3==1 swaps n-1 bytes) at the DD world-map entry 0x1DE6ED..0x1DE748 when [0x20CB94] == 1, and read/written by DD save/load 0x1EF270/0x1EF390 (pushes at 0x1EF330..0x1EF356 / 0x1EF485..0x1EF4AB); weapon table backup of g.x20bc24 (0x2724 bytes, swap at 0x1DE704..0x1DE713; d214401 = this + 0x11)"
  }
 }

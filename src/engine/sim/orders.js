@@ -10,7 +10,7 @@
 // addresses (machine). Heap input: the HSTA-0.ANI copy behind [0x209378]
 // (ctx.peds.starts, [PROVEN] heap copy). Code-object constant: the isqrt seed
 // table at 0x203CB1 (ctx.exe, via dist1CB540). Unported branches throw.
-import { dist1CB540, atan203B09, anim1D0D40 as anim1D0D40Full, Mem as PedMem } from "./peds.js";
+import { dist1CB540, atan203B09, anim1D0D40 as anim1D0D40Full, pickWeapon1EE3C0, Mem as PedMem } from "./peds.js";
 import { run1C9C90 } from "./ai.js";
 import { random } from "./rng.js";
 import { allocEffect, spawnEffect } from "./objects.js";
@@ -80,13 +80,21 @@ export function order1D9A40(m, ctx, i) {
   const done = () => m.setU8(esi + O.code, 0); // [WF] MAIN 0x1DAED4 (and per-case copies); DD 0x1DD6CC
   if (code > (dd ? 0x3b : 0x3a)) return done(); // [WF] MAIN 0x1D9A89..0x1D9A8C JA 0x1DAED4; DD 0x1DBD88 (cmp 0x3B)
   const target = ctx.exe.u16(0x1d9950 + 4 * code) + ctx.exe.u16(0x1d9952 + 4 * code) * 0x10000; // [WF] MAIN 0x1D9A97
-  const selected = () => m.g.x220140 + PED_SIZE * ((m.u8(player + 0xb5) + s8(m.u8(player + 0xb6))) | 0);
+  const selIdx = () => (m.u8(player + 0xb5) + s8(m.u8(player + 0xb6))) | 0; // MOVZX [+0xB5] + MOVSX [+0xB6]
+  const selected = () => m.g.x220140 + PED_SIZE * selIdx();
+  // Team loops: p from ped (b5) while p < ped (b5 + 4), b5 re-read at every loop test (e.g. [WF] MAIN 0x1D9E2E..0x1D9E47).
+  const teamFirst = () => (m.g.x220140 + Math.imul(m.u8(player + 0xb5), PED_SIZE)) >>> 0;
+  const teamEnd = () => (m.g.x220140 + Math.imul(m.u8(player + 0xb5) + 4, PED_SIZE)) >>> 0;
+  const team = (fn) => { for (let p = teamFirst(); p >>> 0 < teamEnd(); p += PED_SIZE) fn(p); };
+  const isAgent = (p) => (m.u8(p + 0x1d) & 4) !== 0; // TEST byte [p+0x1D],4
+  const w = (a) => m.u16(a); // order-record words (MOV AX,[ESI+..])
   switch (target) {
     case 0x1daed4: // code 0 and unused codes
       return done();
     case 0x1d9c30: { // code 3: walk the selected agent to (x, y, z)
       const ped = selected(); // [WF] MAIN 0x1D9C30..0x1D9C4D
-      if (can1D9920(m, ctx, ped)) m.setU8(ped + 0x19, 2); // [WF] MAIN 0x1D9C4F..0x1D9C5D
+      const eax = Math.imul(selIdx(), PED_SIZE) >>> 0; // [WF] MAIN 0x1D9C45 IMUL EAX,EAX,0x5C (EAX at the call); DD 0x1DC07B
+      if (can1D9920(m, ctx, ped, eax) & 0xffff) m.setU8(ped + 0x19, 2); // [WF] MAIN 0x1D9C4F..0x1D9C5D (TEST AX,AX)
       m.setU8(ped + 0x58, 2); // [WF] MAIN 0x1D9C61
       m.setU16(ped + 0x2e, m.u16(X)); // [WF] MAIN 0x1D9C65..0x1D9C68
       m.setU16(ped + 0x30, m.u16(Y)); // [WF] MAIN 0x1D9C6C..0x1D9C70
@@ -105,7 +113,8 @@ export function order1D9A40(m, ctx, i) {
       const idx = (m.u8(player + 0xb5) + s8(m.u8(player + 0xb6))) | 0; // [WF] MAIN 0x1D9DA4..0x1D9DB7
       const eax = Math.imul(idx, 0x5c) >>> 0; // [WF] MAIN 0x1D9DB9 (EAX at the 0x1D9920 call)
       const ped = (m.g.x220140 + eax) >>> 0; // [WF] MAIN 0x1D9DBC..0x1D9DC1
-      if (can1D9920(m, ctx, ped, eax) & 0xffff) m.setU8(ped + 0x19, 4); // [WF] MAIN 0x1D9DC3..0x1D9DD1 (TEST AX,AX)
+      // DD 0x1DC1F4..0x1DC1FC: IMUL EBX,EAX,0x5C; MOV EAX,0x2299C0 -> EAX at the call is the ped base
+      if (can1D9920(m, ctx, ped, dd ? m.g.x220140 : eax) & 0xffff) m.setU8(ped + 0x19, 4); // [WF] MAIN 0x1D9DC3..0x1D9DD1 (TEST AX,AX)
       m.setU8(ped + 0x58, 4); // [WF] MAIN 0x1D9DD5
       m.setU16(ped + 0x2c, m.u16(X)); // [WF] MAIN 0x1D9DD9..0x1D9DDC
       return done(); // [WF] MAIN 0x1D9DE0
@@ -138,29 +147,7 @@ export function order1D9A40(m, ctx, i) {
         if (m.u8(t + 0x18) === 2) { m.setU16(t + 0x14, 0xfff6); break; } // [WF] MAIN 0x1DA851..0x1DA857
         ax = m.u16(t + 0x1e); // [WF] MAIN 0x1DA85F
       }
-      const link = (ped - m.g.x22013e) & 0xffff; // [WF] MAIN 0x1DA868..0x1DA86F [ESP+0x10]
-      const radius = lvl << 8; // [WF] MAIN 0x1DA873..0x1DA87A [ESP+0x24]
-      m.setU16(ped + 0x14, 0xfff6); // [WF] MAIN 0x1DA882
-      const count = 2 * lvl; // [WF] MAIN 0x1DA888..0x1DA88C [ESP+0x14]
-      const L = m.level, lin = (o) => (o ? o + L.address : 0);
-      const scatter = () => { // [WF] MAIN 0x1DA8FE..0x1DA987 / 0x1DA99A..0x1DAA23: random point within radius, 0x1D9420
-        const z = m.i16(ped + 8); // MOVSX, pushed first
-        const sn = m.i16(m.g.x20ed90 + 2 * random(L, 0xff)); // sine table
-        const y = s16(m.i16(ped + 6) + ((Math.imul(sn, random(L, radius)) >> 8) | 0)); // IMUL; SAR 8; ADD; CWDE
-        const cs = m.i16(m.g.x20eb90 + 2 * random(L, 0xff)); // cosine table
-        const x = s16(m.i16(ped + 4) + ((Math.imul(random(L, radius), cs) >> 8) | 0));
-        return lin(allocEffect(L, x, y, z));
-      };
-      for (let i = 0; i < count; i++) { // [WF] MAIN 0x1DA88A..0x1DA892 / 0x1DAA36..0x1DAA43
-        sound(m, ctx, 0x16, 0x7f); // [WF] MAIN 0x1DA898..0x1DA89C 0x1EC810(0x16, 0x7F)
-        const r0 = random(L, 0xff) & 0xff; // [WF] MAIN 0x1DA8A4..0x1DA8AE word [ESP+0x2C] (low byte pushed)
-        const r9 = (random(L, 9) + 1) & 0xffff; // [WF] MAIN 0x1DA8C8..0x1DA8D7
-        spawnEffect(L, m.i16(ped + 4), m.i16(ped + 6), (m.i16(ped + 8) + 0x80) | 0, r0, 0, r9, link, 0x2c); // [WF] MAIN 0x1DA8C0..0x1DA8F6 0x1EE8E0
-        let e = scatter(); // [WF] MAIN 0x1DA8FE..0x1DA987
-        if (e) { m.setU8(e + 0x19, 0xa); m.setU16(e + 0x1c, link); } // [WF] MAIN 0x1DA98A..0x1DA996
-        e = scatter(); // [WF] MAIN 0x1DA99A..0x1DAA23
-        if (e) { m.setU8(e + 0x19, 7); m.setU16(e + 0x1c, link); } // [WF] MAIN 0x1DAA26..0x1DAA32
-      }
+      bomb(m, ctx, ped, lvl, false); // [WF] MAIN 0x1DA868..0x1DAA43
       return done(); // [WF] MAIN 0x1DAA3D -> 0x1DAED4
     }
     case 0x1da310: { // code 11: selected agent holsters (drafts/ai2)
@@ -192,7 +179,7 @@ export function order1D9A40(m, ctx, i) {
       const h = m.u16(ped + 0x44); // [WF] MAIN 0x1DA06E
       if (h !== 0) { // [WF] MAIN 0x1DA072..0x1DA075
         const weapon = m.g.x22013e + h; // [WF] MAIN 0x1DA077..0x1DA082
-        if (can1D9920(m, ctx, ped) && m.i16(weapon + 0x14) >= 0) // [WF] MAIN 0x1DA081..0x1DA096 (JL signed)
+        if ((can1D9920(m, ctx, ped, h) & 0xffff) && m.i16(weapon + 0x14) >= 0) // [WF] MAIN 0x1DA081..0x1DA096 (JL signed); EAX at the call = h (0x1DA07E MOV AX,DX)
           aim1E5EF0(m, ctx, ped, s16(m.u16(X)), s16(m.u16(Y)), s16(m.u16(Z))); // [WF] MAIN 0x1DA098..0x1DA0A7
       }
       if ((m.u16(ped + 0x1c) & 0x1002) === 2) { // [WF] MAIN 0x1DA0AF..0x1DA0BC
@@ -211,15 +198,255 @@ export function order1D9A40(m, ctx, i) {
       m.setU16(ped + 0x44, pick1EE5F0(m, ped, 0, m.u8(X)) & 0xffff); // [WF] MAIN 0x1DAD90..0x1DADA0 (AX stored)
       return done(); // [WF] MAIN 0x1DADA4
     }
-    case 0x1d9b75: { // code 2: leave the mission. Only the network branch is transcribed ([WF], no live oracle).
-      if (dd || m.u8(m.g.x214b75) === 0 || !ctx.net) throw new Unported(target, `order code ${code} (slot ${i}), jump table 0x1D9950`);
-      if (i === m.i16(m.g.x214b46)) { // [WF] MAIN 0x1D9B75..0x1D9B83
+    case 0x1d9b75: { // codes 2, 34: leave the mission ([WF], no live oracle)
+      const local = i === m.i16(m.g.x214b46);
+      if (dd) {
+        // [WF] DD 0x1DBECA..0x1DC01C: the local player sets bit 3 (only without network) and clears bit 0 of
+        // [0x214B2C]; other slots' agents are taken out through DD-only 0x1E9380 / 0x1DFE00 (network only).
+        if (!local) unportedDD(0x1dbef8, `order code ${code} (slot ${i}): another player's agents leave (DD 0x1E9380 / 0x1DFE00)`);
+        if (m.u8(m.g.x214b75) === 0) m.setU8(m.g.x214b2c, m.u8(m.g.x214b2c) | 8); // [WF] DD 0x1DBEDC..0x1DBEE5
+        m.setU8(m.g.x214b2c, m.u8(m.g.x214b2c) & 0xfe); // [WF] DD 0x1DBEEC
+        if (m.u8(m.g.x214b75) === 0) return done(); // [WF] DD 0x1DBFF4..0x1DBFFB -> 0x1DD6CC
+        unportedDD(0x1dc009, `order code ${code} (slot ${i}): network leave DD 0x1E1030`);
+      }
+      // Network game without a network context: stop before any write (the leave needs 0x1DE370).
+      if (m.u8(m.g.x214b75) !== 0 && !ctx.net) throw new Unported(target, `order code ${code} (slot ${i}): network leave 0x1DE370 needs ctx.net`);
+      if (local) { // [WF] MAIN 0x1D9B75..0x1D9B83
         const v = m.u8(m.g.x214b2c) | 8; // [WF] MAIN 0x1D9B85..0x1D9B90
         m.setU8(m.g.x214b2c, v & 0xfe); // [WF] MAIN 0x1D9B96..0x1D9B99
       }
-      leave1DE370(m, ctx, i); // [WF] MAIN 0x1D9B9F..0x1D9BB2 ([0x214B75] != 0)
+      if (m.u8(m.g.x214b75) === 0) return done(); // [WF] MAIN 0x1D9B9F..0x1D9BA6 JE 0x1DAED4
+      leave1DE370(m, ctx, i); // [WF] MAIN 0x1D9BAC..0x1D9BB2 ([0x214B75] != 0)
       return done(); // [WF] MAIN 0x1D9BB7..0x1D9BE9: busy delay (stack only), then 0x1DAED4
     }
+    case 0x1d9c88: { // code 35: group walk, agent k of 4 to the tile corner (x, y) + ((k >> 1) * 0x80 + 0x40, (k & 1) * 0x80 + 0x40)
+      for (let k = 0; k < 4; k++) { // [WF] MAIN 0x1D9C8D..0x1D9D04 (EDI 0..3); DD 0x1DC0BF..0x1DC13D
+        const idx = (m.u8(player + 0xb5) + k) | 0; // [WF] MAIN 0x1D9C8F..0x1D9C9B
+        const ped = (m.g.x220140 + Math.imul(idx, PED_SIZE)) >>> 0; // [WF] MAIN 0x1D9C9D IMUL EBX,EAX,0x5C
+        if (!isAgent(ped)) continue; // [WF] MAIN 0x1D9CA2..0x1D9CA6
+        // EAX at the call: base b5 + k (the IMUL writes EBX); DD 0x1DC0D4 IMUL EAX,EAX,0x5C
+        if (can1D9920(m, ctx, ped, dd ? Math.imul(idx, PED_SIZE) >>> 0 : idx) & 0xffff) m.setU8(ped + 0x19, 2); // [WF] MAIN 0x1D9CA8..0x1D9CB6
+        m.setU8(ped + 0x58, 2); // [WF] MAIN 0x1D9CBA
+        m.setU16(ped + 0x2e, ((w(X) & 0xff00) + ((k >> 1) << 7) + 0x40) & 0xffff); // [WF] MAIN 0x1D9CBE..0x1D9CD4
+        m.setU16(ped + 0x30, ((w(Y) & 0xff00) + ((k & 1) << 7) + 0x40) & 0xffff); // [WF] MAIN 0x1D9CD8..0x1D9CEE
+        m.setU16(ped + 0x32, w(Z)); // [WF] MAIN 0x1D9CF2..0x1D9CF6
+      }
+      return done(); // [WF] MAIN 0x1D9CFE JGE 0x1DAED4
+    }
+    case 0x1d9d06: { // code 58 (group 0x1A): walk to a 2x2 spread around (x, y): offsets ((k >> 1) * 0x80 + ((k >> 1) * 2 - 1) * 0x200 + 0x40, same with k & 1)
+      for (let k = 0; k < 4; k++) { // [WF] MAIN 0x1D9D06..0x1D9D9F; DD 0x1DC13F..0x1DC1D6
+        const idx = (m.u8(player + 0xb5) + k) | 0; // [WF] MAIN 0x1D9D08..0x1D9D14
+        const eax = Math.imul(idx, PED_SIZE) >>> 0; // [WF] MAIN 0x1D9D16 IMUL EAX,EAX,0x5C (EAX at the call)
+        const ped = (m.g.x220140 + eax) >>> 0; // [WF] MAIN 0x1D9D19..0x1D9D1E
+        if (!isAgent(ped)) continue; // [WF] MAIN 0x1D9D20..0x1D9D24
+        if (can1D9920(m, ctx, ped, eax) & 0xffff) m.setU8(ped + 0x19, 2); // [WF] MAIN 0x1D9D26..0x1D9D34
+        m.setU8(ped + 0x58, 2); // [WF] MAIN 0x1D9D3A
+        const hx = k >> 1, hy = k & 1;
+        m.setU16(ped + 0x2e, ((hx << 7) + (((hx * 2 - 1) << 9) + (w(X) & 0xff00)) + 0x40) & 0xffff); // [WF] MAIN 0x1D9D38..0x1D9D5D
+        m.setU16(ped + 0x30, ((hy << 7) + ((w(Y) & 0xff00) + ((hy * 2 - 1) << 9)) + 0x40) & 0xffff); // [WF] MAIN 0x1D9D61..0x1D9D89
+        m.setU16(ped + 0x32, w(Z)); // [WF] MAIN 0x1D9D8D..0x1D9D91
+      }
+      return done(); // [WF] MAIN 0x1D9D99 JGE 0x1DAED4
+    }
+    case 0x1d9dec: { // code 36: group version of 4 (every agent: state 4, target thing [ESI])
+      team((p) => { // [WF] MAIN 0x1D9DEC..0x1D9E4D; DD 0x1DC228..0x1DC28E
+        if (!isAgent(p)) return; // [WF] MAIN 0x1D9E0A..0x1D9E0E
+        if (can1D9920(m, ctx, p, teamEnd()) & 0xffff) m.setU8(p + 0x19, 4); // [WF] MAIN 0x1D9E10..0x1D9E1E (EAX = loop end pointer, 0x1D9E3D..0x1D9E40)
+        m.setU8(p + 0x58, 4); // [WF] MAIN 0x1D9E21
+        m.setU16(p + 0x2c, w(X)); // [WF] MAIN 0x1D9E24..0x1D9E27
+      });
+      return done(); // [WF] MAIN 0x1D9E47 JAE 0x1DAED4
+    }
+    case 0x1d9e4f: { // code 5: selected agent picks up thing [ESI] (state 5; +0x58 = 9 while it carries fewer than 8 things)
+      const ped = selected(); // [WF] MAIN 0x1D9E4F..0x1D9E6C
+      // EAX at the call: base the IMUL result (0x1D9E64); DD 0x1DC2AC MOV EAX,0x2299C0 (ped base)
+      if (can1D9920(m, ctx, ped, dd ? m.g.x220140 : Math.imul(selIdx(), PED_SIZE) >>> 0) & 0xffff) m.setU8(ped + 0x19, 5); // [WF] MAIN 0x1D9E6E..0x1D9E7C
+      if (s16(count1EE0A0(m, ped)) < 8) m.setU8(ped + 0x58, 9); // [WF] MAIN 0x1D9E80..0x1D9E8F (CMP AX,8; JGE); DD 0x1F1060
+      else m.setU8(ped + 0x58, m.u8(ped + 0x19)); // [WF] MAIN 0x1D9E95..0x1D9E98
+      m.setU16(ped + 0x2c, w(X)); // [WF] MAIN 0x1D9E9B..0x1D9E9E
+      return done(); // [WF] MAIN 0x1D9EA2
+    }
+    case 0x1d9eae: { // code 37: group version of 5
+      team((p) => { // [WF] MAIN 0x1D9EAE..0x1D9F23; DD 0x1DC2F4..0x1DC367
+        if (!isAgent(p)) return; // [WF] MAIN 0x1D9EF8..0x1D9EFC
+        if (can1D9920(m, ctx, p, teamEnd()) & 0xffff) m.setU8(p + 0x19, 5); // [WF] MAIN 0x1D9EFE..0x1D9F0C (EAX = loop end pointer, 0x1D9EEB..0x1D9EEE)
+        if (s16(count1EE0A0(m, p)) < 8) m.setU8(p + 0x58, 9); // [WF] MAIN 0x1D9F10..0x1D9F1F
+        else m.setU8(p + 0x58, m.u8(p + 0x19)); // [WF] MAIN 0x1D9ECC..0x1D9ECF
+        m.setU16(p + 0x2c, w(X)); // [WF] MAIN 0x1D9ED2..0x1D9ED5
+      });
+      return done(); // [WF] MAIN 0x1D9EF2 JAE 0x1DAED4
+    }
+    case 0x1d9f83: { // code 39: group version of 7: the selected agent takes weapon [ESI]; every other agent switches to its best weapon of that type
+      const sel = selected(); // [WF] MAIN 0x1D9F83..0x1D9FAB
+      const thing = (m.g.x22013e + w(X)) >>> 0; // [WF] MAIN 0x1D9F9B..0x1D9FA5 (EBX)
+      m.setU8(sel + 0x46, 0); // [WF] MAIN 0x1D9FAF
+      m.setU16(sel + 0x44, (thing - m.g.x22013e) & 0xffff); // [WF] MAIN 0x1D9FAD..0x1D9FBC
+      team((p) => { // [WF] MAIN 0x1D9FC0..0x1DA04D; DD 0x1DC406..0x1DC495
+        if (!isAgent(p)) return; // [WF] MAIN 0x1D9FD9..0x1D9FDD
+        if (p === selected()) return; // [WF] MAIN 0x1D9FDF..0x1D9FF6 (EAX = b5 from the loop test, + s8 b6)
+        const r = pick1EE5F0(m, p, 0, m.u8(thing + 0x19)) & 0xffff; // [WF] MAIN 0x1D9FF8..0x1DA006 (AND EAX,0xFFFF)
+        const t = m.g.x22013e + r; // [WF] MAIN 0x1DA00B (r == 0 still reads byte [0x22013E + 0x19])
+        if (m.u8(t + 0x19) === m.u8(thing + 0x19)) m.setU16(p + 0x44, r); // [WF] MAIN 0x1DA010..0x1DA022
+        m.setU8(p + 0x46, 0); // [WF] MAIN 0x1DA026
+      });
+      return done(); // [WF] MAIN 0x1DA047 JAE 0x1DAED4
+    }
+    case 0x1da10b: { // code 40: group fire at (x, y, z)
+      if (dd) return code40dd(m, ctx, i, player, esi, X, Y, Z, done, teamFirst, teamEnd);
+      let link = (teamFirst() - m.g.x22013e) | 0; // [WF] MAIN 0x1DA10B..0x1DA124 [ESP+0x18]
+      for (let p = teamFirst(); p >>> 0 < teamEnd(); p += PED_SIZE, link += PED_SIZE) { // [WF] MAIN 0x1DA1BE..0x1DA1EB
+        if (m.u16(p + 0x44) !== 0) { // [WF] MAIN 0x1DA12D..0x1DA132
+          const wp = (m.g.x22013e + m.u16(p + 0x44)) >>> 0; // [WF] MAIN 0x1DA134..0x1DA13D
+          if (isAgent(p) && m.i16(wp + 0x14) >= 0 && (can1D9920(m, ctx, p, wp) & 0xffff)) // [WF] MAIN 0x1DA13A..0x1DA15A (EAX at the call = weapon record)
+            aim1E5EF0(m, ctx, p, s16(w(X)), s16(w(Y)), s16(w(Z))); // [WF] MAIN 0x1DA15C..0x1DA16B
+        }
+        if ((m.u16(p + 0x1c) & 0x1002) === 2) { // [WF] MAIN 0x1DA173..0x1DA180
+          for (let f = m.g.x220140; f >>> 0 < u32(m, m.g.x214b10); f += PED_SIZE) { // [WF] MAIN 0x1DA182..0x1DA1BC
+            if ((link & 0xffff) === m.u16(f + 0x20)) aim1E5EF0(m, ctx, f, s16(w(X)), s16(w(Y)), s16(w(Z))); // [WF] MAIN 0x1DA194..0x1DA1A9 (CMP DI,[EBX+0x20])
+          }
+        }
+      }
+      return done(); // [WF] MAIN 0x1DA1E5 JAE 0x1DAED4
+    }
+    case 0x1da241: { // code 41: group version of 9
+      team((p) => { // [WF] MAIN 0x1DA241..0x1DA2AA; DD 0x1DC83D..0x1DC8A6
+        if (!isAgent(p)) return; // [WF] MAIN 0x1DA25F..0x1DA263
+        if (can1D9920(m, ctx, p, teamEnd()) & 0xffff) m.setU8(p + 0x19, 5); // [WF] MAIN 0x1DA265..0x1DA273 (EAX = loop end pointer, 0x1DA29D..0x1DA2A0)
+        m.setU8(p + 0x58, 6); // [WF] MAIN 0x1DA277
+        const ax = w(X); // [WF] MAIN 0x1DA27B
+        m.setU16(p + 0x2c, ax); // [WF] MAIN 0x1DA27F
+        anim1D0D40Full(new PedMem(m.level), ctx.peds, p, ax); // [WF] MAIN 0x1DA283 (AX = word [ESI] at the call); DD 0x1DC87F (0x1D25F0)
+      });
+      return done(); // [WF] MAIN 0x1DA2A4 JAE 0x1DAED4
+    }
+    case 0x1da2ac: { // codes 10, 42: selected agent drops weapon [ESI] (state 0xA)
+      const ped = selected(); // [WF] MAIN 0x1DA2AC..0x1DA2CD
+      if (!(can1D9920(m, ctx, ped, Math.imul(selIdx(), PED_SIZE) >>> 0) & 0xffff)) return done(); // [WF] MAIN 0x1DA2CF..0x1DA2DB (EAX = IMUL result 0x1DA2C5); DD 0x1DC8C1
+      m.setU8(ped + 0x19, 0xa); // [WF] MAIN 0x1DA2E4
+      m.setU8(ped + 0x58, 0xa); // [WF] MAIN 0x1DA2E8
+      m.setU16(ped + 0x44, w(X)); // [WF] MAIN 0x1DA2E1 / 0x1DA2EC
+      m.setU8(ped + 0x46, 0); // [WF] MAIN 0x1DA2F3
+      const ax = w(X); // [WF] MAIN 0x1DA2F0
+      m.setU16(ped + 0x2c, ax); // [WF] MAIN 0x1DA2F8
+      anim1D0D40Full(new PedMem(m.level), ctx.peds, ped, ax); // [WF] MAIN 0x1DA2FC (AX = word [ESI]); DD 0x1DC8FA (0x1D25F0)
+      return done(); // [WF] MAIN 0x1DA304
+    }
+    case 0x1da345: // code 43: group holster
+      team((p) => { // [WF] MAIN 0x1DA345..0x1DA390; DD 0x1DC947..0x1DC991
+        if (!isAgent(p)) return; // [WF] MAIN 0x1DA361..0x1DA365
+        m.setU16(p + 0x44, 0); // [WF] MAIN 0x1DA367
+        m.setU8(p + 0x46, 0); // [WF] MAIN 0x1DA36D
+      });
+      return done(); // [WF] MAIN 0x1DA38A JAE 0x1DAED4
+    case 0x1da392: { // code 25: the selected agent gets out of its vehicle unless it is over tile type 2
+      const ped = selected(); // [WF] MAIN 0x1DA392..0x1DA3AF
+      if (m.u16(ped + 0x24) === 0) return done(); // [WF] MAIN 0x1DA3B1..0x1DA3B6
+      if (tile1DA3BC(m, ctx, ped, 0x1da418) === 2) return done(); // [WF] MAIN 0x1DA3BC..0x1DA41B
+      leaveVehicle(m, ped); // [WF] MAIN 0x1DA421..0x1DA42F
+      return done(); // [WF] MAIN 0x1DA432
+    }
+    case 0x1da43e: // code 57: group version of 25
+      team((p) => { // [WF] MAIN 0x1DA43E..0x1DA4F3; DD 0x1DCA44..0x1DCB0A
+        if (!isAgent(p)) return; // [WF] MAIN 0x1DA45F..0x1DA463
+        if (m.u16(p + 0x24) === 0) return; // [WF] MAIN 0x1DA465..0x1DA46A
+        if (tile1DA3BC(m, ctx, p, 0x1da4be) === 2) return; // [WF] MAIN 0x1DA46C..0x1DA4C1 (same tile address as 0x1DA3BC, IDIV by 0x100)
+        leaveVehicle(m, p); // [WF] MAIN 0x1DA4C3..0x1DA4D1
+      });
+      return done(); // [WF] MAIN 0x1DA4ED JAE 0x1DAED4
+    case 0x1da554: // code 52: group version of 20 (IPA levels, word -1 = keep)
+      team((p) => { // [WF] MAIN 0x1DA554..0x1DA5C0; DD 0x1DCB71..0x1DCBE0 (CMP DI(0xFFFF),[ESI+..])
+        if (!isAgent(p) || (m.u8(p + 0x0b) & 1)) return; // [WF] MAIN 0x1DA570..0x1DA57A
+        if (w(X) !== 0xffff) m.setU8(p + 0x49, m.u8(X)); // [WF] MAIN 0x1DA57C..0x1DA584
+        if (w(Y) !== 0xffff) m.setU8(p + 0x4d, m.u8(Y)); // [WF] MAIN 0x1DA587..0x1DA591
+        if (w(Z) !== 0xffff) m.setU8(p + 0x51, m.u8(Z)); // [WF] MAIN 0x1DA594..0x1DA59E
+      });
+      return done(); // [WF] MAIN 0x1DA5BA JAE 0x1DAED4
+    case 0x1da646: // code 13: agent [ESI] (from the player's first agent) gets level byte [ESI+2] at +0x4D
+    case 0x1da6ca: { // code 14: same at +0x51
+      const ped = (m.g.x220140 + Math.imul((m.u8(player + 0xb5) + w(X)) | 0, PED_SIZE)) >>> 0; // [WF] MAIN 0x1DA646..0x1DA65D / 0x1DA6CA..0x1DA6E1
+      if (m.u8(ped + 0x0b) & 1) return done(); // [WF] MAIN 0x1DA65F..0x1DA663 / 0x1DA6E3..0x1DA6E7
+      m.setU8(ped + (target === 0x1da646 ? 0x4d : 0x51), m.u8(Y)); // [WF] MAIN 0x1DA669..0x1DA66C / 0x1DA6ED..0x1DA6F0
+      return done(); // [WF] MAIN 0x1DA66F / 0x1DA6F3
+    }
+    case 0x1da5f7: // code 44: group version of 12 (+0x49)
+    case 0x1da67b: // code 45: group version of 13 (+0x4D)
+    case 0x1da6ff: { // code 46: group version of 14 (+0x51)
+      const field = { 0x1da5f7: 0x49, 0x1da67b: 0x4d, 0x1da6ff: 0x51 }[target]; // [WF] MAIN 0x1DA626 / 0x1DA6AA / 0x1DA72A
+      team((p) => { // [WF] MAIN 0x1DA617..0x1DA644 / 0x1DA69B..0x1DA6C8 / 0x1DA71B..0x1DA74C; DD 0x1DCC1C / 0x1DCCA4 / 0x1DCD31
+        if (!isAgent(p) || (m.u8(p + 0x0b) & 1)) return;
+        m.setU8(p + field, m.u8(Y)); // byte [ESI+2]
+      });
+      return done();
+    }
+    case 0x1da74e: { // code 15: the selected agent, unless firing (+0xA bit 3), enters state 0x1C
+      const ped = selected(); // [WF] MAIN 0x1DA74E..0x1DA76B
+      if (m.u8(ped + 0x0a) & 8) return done(); // [WF] MAIN 0x1DA76D..0x1DA771
+      enter1C(m, ped); // [WF] MAIN 0x1DA777..0x1DA77F
+      return done(); // [WF] MAIN 0x1DA785
+    }
+    case 0x1da791: // code 47: group version of 15, idle agents only
+      team((p) => { // [WF] MAIN 0x1DA791..0x1DA7EC; DD 0x1DCDCB..0x1DCE2A
+        if (!isAgent(p) || (m.u8(p + 0x0a) & 8) || m.u8(p + 0x19) !== 0) return; // [WF] MAIN 0x1DA7B1..0x1DA7C1
+        enter1C(m, p); // [WF] MAIN 0x1DA7C3..0x1DA7CB
+      });
+      return done(); // [WF] MAIN 0x1DA7E6 JAE 0x1DAED4
+    case 0x1daa48: // code 48: group chest bombs
+      team((p) => { // [WF] MAIN 0x1DAA48..0x1DACC3; DD 0x1DD08E..0x1DD31F
+        if (!isAgent(p) || (m.u8(p + 0x0b) & 1)) return; // [WF] MAIN 0x1DAA5F..0x1DAA6D
+        const lvl = (m.u16(p + 0x3c) & 0x60) >> 5; // [WF] MAIN 0x1DAA73..0x1DAA83
+        if (lvl === 0) return; // [WF] MAIN 0x1DAA87..0x1DAA89
+        if (m.i16(p + 0x14) < 0) return; // [WF] MAIN 0x1DAA8F..0x1DAA94
+        bomb(m, ctx, p, lvl, true); // [WF] MAIN 0x1DAA9A..0x1DAC9B (no vehicle chain; offset spawn)
+      });
+      return done(); // [WF] MAIN 0x1DACBD JAE 0x1DAED4
+    case 0x1dacc8: { // code 17: the selected agent takes its best weapon (0x1EE3C0, range 0) and all IPA levels 0xFF
+      const ped = selected(); // [WF] MAIN 0x1DACC8..0x1DACDE (EDX = player record)
+      const ax = pickWeapon1EE3C0(new PedMem(m.level), pickCtx(m, ctx), ped, 0); // [WF] MAIN 0x1DACDC..0x1DACE5; DD 0x1DD34B (0x1F1380)
+      m.setU8(ped + 0x49, 0xff); // [WF] MAIN 0x1DACEA
+      m.setU8(ped + 0x4d, 0xff); // [WF] MAIN 0x1DACEE
+      m.setU8(ped + 0x51, 0xff); // [WF] MAIN 0x1DACF2
+      m.setU16(ped + 0x44, ax); // [WF] MAIN 0x1DACF9
+      return done(); // [WF] MAIN 0x1DACFD
+    }
+    case 0x1dad09: // code 49: group version of 17
+      team((p) => { // [WF] MAIN 0x1DAD09..0x1DAD65; DD 0x1DD36F..0x1DD3D1
+        if (!isAgent(p)) return; // [WF] MAIN 0x1DAD25..0x1DAD29
+        const ax = pickWeapon1EE3C0(new PedMem(m.level), pickCtx(m, ctx), p, 0); // [WF] MAIN 0x1DAD2B..0x1DAD2E
+        m.setU8(p + 0x49, 0xff); // [WF] MAIN 0x1DAD33
+        m.setU8(p + 0x4d, 0xff); // [WF] MAIN 0x1DAD37
+        m.setU8(p + 0x51, 0xff); // [WF] MAIN 0x1DAD3B
+        m.setU16(p + 0x44, ax); // [WF] MAIN 0x1DAD42
+      });
+      return done(); // [WF] MAIN 0x1DAD5F JAE 0x1DAED4
+    case 0x1dadb0: // code 54: group version of 22: agents holding an empty weapon (not dropping) switch to the best of that type
+      team((p) => { // [WF] MAIN 0x1DADB0..0x1DAE2A; DD 0x1DD420..0x1DD497
+        if (!isAgent(p)) return; // [WF] MAIN 0x1DADCE..0x1DADD2
+        const wp = (m.g.x22013e + m.u16(p + 0x44)) >>> 0; // [WF] MAIN 0x1DADD4..0x1DADDA
+        if (wp < m.g.x2296a0) return; // [WF] MAIN 0x1DADDC..0x1DADE1 (JB)
+        if (m.i16(wp + 0x14) >= 0) return; // [WF] MAIN 0x1DADE3..0x1DADE8; DD 0x1DD452 CMP BX(0),[EAX+0x14]; JLE
+        if (m.u8(p + 0x19) === 0xa) return; // [WF] MAIN 0x1DADEA..0x1DADEE
+        m.setU16(p + 0x44, pick1EE5F0(m, p, 0, m.u8(wp + 0x19)) & 0xffff); // [WF] MAIN 0x1DADF0..0x1DAE04
+      });
+      return done(); // [WF] MAIN 0x1DAE24 JAE 0x1DAED4
+    case 0x1dae2c: // codes 18, 50: the selected agent, unless firing, enters state 0x1F with +0x2A/+0x2C = words [ESI], [ESI+2]
+    case 0x1dae7a: { // codes 19, 51: same with state 0x20
+      const ped = selected(); // [WF] MAIN 0x1DAE2C..0x1DAE48 / 0x1DAE7A..0x1DAE96
+      if (m.u8(ped + 0x0a) & 8) return done(); // [WF] MAIN 0x1DAE4D..0x1DAE51 / 0x1DAE9B..0x1DAE9F
+      const st = target === 0x1dae2c ? 0x1f : 0x20;
+      m.setU8(ped + 0x19, st); // [WF] MAIN 0x1DAE57 / 0x1DAEA1
+      m.setU8(ped + 0x58, st); // [WF] MAIN 0x1DAE5B / 0x1DAEA5
+      m.setU16(ped + 0x2a, w(X)); // [WF] MAIN 0x1DAE5F..0x1DAE62 / 0x1DAEA9..0x1DAEAC
+      m.setU16(ped + 0x2c, w(Y)); // [WF] MAIN 0x1DAE66..0x1DAE6A / 0x1DAEB0..0x1DAEB4
+      return done(); // [WF] MAIN 0x1DAE6E / 0x1DAEB8
+    }
+    case 0x1daec4: // codes 23, 55: rebuild this player's agents (0x1D8CB0(slot, 2); DD also 0x1E0670 for the local player)
+      throw new Unported(0x1daecc, `order code ${code} (slot ${i}): 0x1D8CB0(slot, 2) (missionstart.js run1D8CB0 is not exported)`);
+    case 0x1d9a9f: // codes 1, 33: mission start/load (0x1D92E0, missionstart.js)
+      throw new Unported(target, `order code ${code} (slot ${i}): mission load 0x1D92E0 runs through missionstart.js`);
+    case 0xdd1dd569: // DD code 27
+    case 0xdd1dd5e0: // DD code 59
+      unportedDD(target - 0xdd000000, `order code ${code} (slot ${i}): DD-only 0x1DFE00 agent placement`);
+      break;
     default:
       throw new Unported(target, `order code ${code} (slot ${i}), jump table 0x1D9950`);
   }
@@ -256,6 +483,112 @@ function code8dd(m, ctx, i, player, ped, X, Y, Z, done) {
   }
   return done(); // [WF] DD 0x1DD6CC
 }
+// Chest bomb body shared by codes 16 (0x1DA868..0x1DAA43) and 48 (0x1DAA9A..0x1DAC9B); DD 0x1DCEAA / 0x1DD0E4.
+// Code 48 spawns the blast at an offset ((cos/sin [r0] * 160) >> 8, [WF] MAIN 0x1DAB1A..0x1DAB54, DD 0x1DD16A..0x1DD1A9);
+// code 16 at the agent itself. DD's spawn 0x1F18F0 also stores word [0x21EE20] at +0x16 (DD 0x1F1937..0x1F193D).
+function bomb(m, ctx, ped, lvl, offset) {
+  const link = (ped - m.g.x22013e) & 0xffff; // [WF] MAIN 0x1DA868..0x1DA86F [ESP+0x10] / 0x1DAA9A..0x1DAAA1 [ESP]
+  const radius = lvl << 8; // [WF] MAIN 0x1DA873..0x1DA87A [ESP+0x24] / 0x1DAAA4..0x1DAAAB [ESP+0x28]
+  m.setU16(ped + 0x14, 0xfff6); // [WF] MAIN 0x1DA882 / 0x1DAAB3
+  const count = 2 * lvl; // [WF] MAIN 0x1DA888..0x1DA88C [ESP+0x14] / 0x1DAAB9..0x1DAABD [ESP+0xC]
+  const L = m.level, lin = (o) => (o ? o + L.address : 0);
+  const scatter = () => { // [WF] MAIN 0x1DA8FE..0x1DA987 / 0x1DA99A..0x1DAA23 (0x1DAB5F..0x1DABE1 / 0x1DABF9..0x1DAC7D): random point within radius, 0x1D9420
+    const z = m.i16(ped + 8); // MOVSX, pushed first
+    const sn = m.i16(m.g.x20ed90 + 2 * random(L, 0xff)); // sine table
+    const y = s16(m.i16(ped + 6) + ((Math.imul(sn, random(L, radius)) >> 8) | 0)); // IMUL; SAR 8; ADD; CWDE
+    const cs = m.i16(m.g.x20eb90 + 2 * random(L, 0xff)); // cosine table
+    const x = s16(m.i16(ped + 4) + ((Math.imul(random(L, radius), cs) >> 8) | 0));
+    return lin(allocEffect(L, x, y, z));
+  };
+  for (let i = 0; i < count; i++) { // [WF] MAIN 0x1DA88A..0x1DA892 / 0x1DAA36..0x1DAA43 (0x1DAABB..0x1DAAC3 / 0x1DAC94..0x1DAC9B)
+    sound(m, ctx, 0x16, 0x7f); // [WF] MAIN 0x1DA898..0x1DA89C 0x1EC810(0x16, 0x7F)
+    const r0 = random(L, 0xff) & 0xff; // [WF] MAIN 0x1DA8A4..0x1DA8AE word [ESP+0x2C] (low byte pushed)
+    const r9 = (random(L, 9) + 1) & 0xffff; // [WF] MAIN 0x1DA8C8..0x1DA8D7
+    let x = m.i16(ped + 4), y = m.i16(ped + 6);
+    if (offset) { // [WF] MAIN 0x1DAB1A..0x1DAB54: LEA*4; ADD; SHL 5; SAR 8 (no CWDE; spawn MOVSXes the words)
+      y = (y + ((m.i16(m.g.x20ed90 + 2 * r0) * 160) >> 8)) | 0;
+      x = (x + ((m.i16(m.g.x20eb90 + 2 * r0) * 160) >> 8)) | 0;
+    }
+    const s = spawnEffect(L, x, y, (m.i16(ped + 8) + 0x80) | 0, r0, 0, r9, link, 0x2c); // [WF] MAIN 0x1DA8C0..0x1DA8F6 / 0x1DAB57 0x1EE8E0
+    if (m.build.id === "dd" && s) m.setU16(lin(s) + 0x16, m.u16(m.dg.d21ee20)); // [WF] DD 0x1F1937..0x1F193D
+    let e = scatter(); // [WF] MAIN 0x1DA8FE..0x1DA987
+    if (e) { m.setU8(e + 0x19, 0xa); m.setU16(e + 0x1c, link); } // [WF] MAIN 0x1DA98A..0x1DA996
+    e = scatter(); // [WF] MAIN 0x1DA99A..0x1DAA23
+    if (e) { m.setU8(e + 0x19, 7); m.setU16(e + 0x1c, link); } // [WF] MAIN 0x1DAA26..0x1DAA32
+  }
+}
+
+// 0x1EE0A0(ped): number of things in the ped's carried list (+0x3A, next +0x1C); DD 0x1F1060 (same code).
+function count1EE0A0(m, ped) {
+  let n = 0; // [WF] MAIN 0x1EE0A8 XOR EDX,EDX
+  for (let ax = m.u16(ped + 0x3a); ax !== 0; ax = m.u16(m.g.x22013e + ax + 0x1c)) { // [WF] MAIN 0x1EE0A4..0x1EE0C3
+    if (++n > 0x10000) throw new Unported(0x1ee0af, "carried list does not terminate");
+  }
+  return n; // [WF] MAIN 0x1EE0C5 (EAX = count)
+}
+
+// Tile type under ped for codes 25/57: column ((y mod 0x6000) / 256) * 128 + (x & 0xFF00) / 256 of
+// [0x209388] (MAPnn.DAT columns), byte z / 128 of that column ([WF] MAIN 0x1DA3BC..0x1DA418, 0x1DA46C..0x1DA4BE;
+// DD 0x1DC9C1..0x1DCA1E with [0x20CBD8]). Divisions are signed and truncate (IDIV / SAR-SBB).
+function tile1DA3BC(m, ctx, ped, at) {
+  if (!ctx.mapFor) throw new Unported(at, "[0x209388] map columns not supplied (ctx.mapFor)");
+  const map = ctx.mapFor(m.u16(m.g.x233e60)); // MAP id word of the level (as step.js runPeds)
+  const row = Math.trunc((m.i16(ped + 6) % 0x6000) / 256); // [WF] MAIN 0x1DA3BC..0x1DA3D6 (IDIV 0x6000 remainder; SAR/SBB/SAR 8)
+  const col = Math.trunc((m.i16(ped + 4) & 0xff00) / 256); // [WF] MAIN 0x1DA3D9..0x1DA3EF
+  const layer = Math.trunc(m.i16(ped + 8) / 128); // [WF] MAIN 0x1DA403..0x1DA413 (SAR/SBB/SAR 7)
+  return map.byte(map.columnPointer(((row << 7) + col) | 0, at) + layer, at); // [WF] MAIN 0x1DA3F2..0x1DA418 (dword [[0x209388] + 4*idx] + layer)
+}
+// Codes 25/57: state 7 (leave the vehicle), +0xA bit 3 cleared ([WF] MAIN 0x1DA421..0x1DA42F / 0x1DA4C3..0x1DA4D1).
+function leaveVehicle(m, ped) {
+  m.setU8(ped + 0x19, 7);
+  m.setU8(ped + 0x58, 7);
+  m.setU8(ped + 0x0a, m.u8(ped + 0x0a) & 0xf7);
+}
+// Codes 15/47: state 0x1C, +0x42 = -1 ([WF] MAIN 0x1DA777..0x1DA77F / 0x1DA7C3..0x1DA7CB).
+function enter1C(m, ped) {
+  m.setU8(ped + 0x19, 0x1c);
+  m.setU8(ped + 0x58, 0x1c);
+  m.setU16(ped + 0x42, 0xffff);
+}
+// 0x1EE3C0 reads only its jump table and the build (peds.js); ctx.peds.data is set by the ped update, which runs later.
+const pickCtx = (m, ctx) => ({ tables: ctx.peds.tables, data: { build: m.build } });
+
+// DD 0x1DC60F..0x1DC7E2, code 40 of the DD order handler (group fire): as code 8 per agent. The first agent
+// holding weapon type 2 (EDI once-flag) sets the player's money to the order record's dword +0x15, then pays
+// 50000 and calls DD 0x1D4250(x, y, z) (not ported), or shows panel message 2 (local player) when short.
+// Followers fire only when the leader's +0x24 == 0.
+function code40dd(m, ctx, i, player, esi, X, Y, Z, done, teamFirst, teamEnd) {
+  const local = () => i === m.i16(m.g.x214b46); // [WF] DD 0x1DC657..0x1DC667 / 0x1DC794..0x1DC7AE
+  let once = 0; // [WF] DD 0x1DC62E EDI
+  let link = (teamFirst() - m.g.x22013e) | 0; // [WF] DD 0x1DC625..0x1DC630 [ESP+0x1C]
+  const aimAt = (p) => aim1E5EF0(m, ctx, p, s16(m.u16(X)), s16(m.u16(Y)), s16(m.u16(Z)));
+  for (let p = teamFirst(); p >>> 0 < teamEnd(); p += PED_SIZE, link += PED_SIZE) { // [WF] DD 0x1DC715..0x1DC73C
+    if ((can1D9920(m, ctx, p, teamEnd()) & 0xffff) && m.u16(p + 0x44) !== 0) { // [WF] DD 0x1DC742..0x1DC759 (EAX = loop end pointer)
+      const wp = (m.g.x22013e + m.u16(p + 0x44)) >>> 0; // [WF] DD 0x1DC75F..0x1DC765
+      if (m.u8(wp + 0x19) === 2 && once === 0) { // [WF] DD 0x1DC764..0x1DC776
+        const money = u32(m, esi + 0x15); // [WF] DD 0x1DC77C..0x1DC783: player dword = order record dword +0x15
+        setU32(m, player, money);
+        if (money < 50000) { // [WF] DD 0x1DC785..0x1DC78A (JB)
+          if (local()) { once = 1; m.setU16(m.dg.d20cbaa, 2); m.setU16(m.dg.d20cba8, 0x32); } // [WF] DD 0x1DC669..0x1DC67F
+        } else {
+          setU32(m, player, money - 50000); // [WF] DD 0x1DC790..0x1DC7AA
+          if (local()) m.setU16(m.dg.d20cbaa, 1); // [WF] DD 0x1DC7C8
+          unportedDD(0x1d4250, "DD-only call 0x1D4250(x, y, z) (weapon type 2, 50000), group fire"); // [WF] DD 0x1DC7CF / 0x1DC648
+        }
+      } else if (isAgentDD(m, p) && m.i16(wp + 0x14) >= 0 && (can1D9920(m, ctx, p, wp) & 0xffff)) { // [WF] DD 0x1DC688..0x1DC6A1 (EAX = weapon record)
+        aimAt(p); // [WF] DD 0x1DC6A3..0x1DC6B3 (0x1E8D40)
+      }
+    }
+    if ((m.u16(p + 0x1c) & 0x1002) === 2 && m.u16(p + 0x24) === 0) { // [WF] DD 0x1DC6BB..0x1DC6CF
+      for (let f = m.g.x220140; f >>> 0 < u32(m, m.g.x214b10); f += PED_SIZE) { // [WF] DD 0x1DC6D1..0x1DC713
+        if ((link & 0xffff) === m.u16(f + 0x20)) aimAt(f); // [WF] DD 0x1DC6E6..0x1DC700
+      }
+    }
+  }
+  return done(); // [WF] DD 0x1DC73C JAE 0x1DD6CC
+}
+const isAgentDD = (m, p) => (m.u8(p + 0x1d) & 4) !== 0; // [WF] DD 0x1DC688 TEST byte [EBP+0x1D],4
+
 function unportedDD(address, what) {
   const e = new Unported(address, what);
   e.message = `unported path at DD 0x${address.toString(16).toUpperCase()} (${what})`;
@@ -353,8 +686,9 @@ const RANKED = { // type -> [rank, range limit] ([WF] MAIN 0x1EE63F..0x1EE7F7)
   9: [5, 0x1800], // 0x1EE7BC
 };
 export function pick1EE5F0(m, ped, range, wanted) {
-  // DD 0x1F15A0 changed (type 2 rank/limit 0, more typed cases, table 0x1F1550): not ported.
-  if (m.build.id === "dd") unportedDD(0x1f15a0, "weapon pick 0x1EE5F0 (DD ranks differ)");
+  // DD 0x1F15A0 (table 0x1F1550): type 2 ranks 0 with range limit 0 (TEST DI,DI; CMP range,0; hit sets EDI = 0,
+  // DD 0x1F15EF..0x1F1605), and types 13..15 need the same ammo threshold as 17..19 (DD 0x1F184C..0x1F1892).
+  const dd = m.build.id === "dd";
   let edi = 1, esi = 0, ecx = 0; // [WF] MAIN 0x1EE5FB..0x1EE606
   let ax = m.u16(ped + 0x3a); // [WF] MAIN 0x1EE600
   while (ax !== 0) { // [WF] MAIN 0x1EE608 / 0x1EE611 TEST AX,AX
@@ -362,7 +696,7 @@ export function pick1EE5F0(m, ped, range, wanted) {
     const type = m.u8(ebx + 0x19); // [WF] MAIN 0x1EE625
     const t = (type - 1) & 0xff; // [WF] MAIN 0x1EE628 DEC AL
     if (t <= 0x12) { // [WF] MAIN 0x1EE62A..0x1EE62C JA 0x1EE8A0
-      const r = RANKED[type];
+      const r = dd && type === 2 ? [0, 0] : RANKED[type]; // [WF] DD 0x1F15EF..0x1F1605
       if (r) {
         // [WF] MAIN e.g. 0x1EE63F..0x1EE65A: CMP DI,rank JA; CMP [EBX+0x14],0 JL; CMP word range,limit JA
         if (edi <= r[0] && m.i16(ebx + 0x14) >= 0 && (range & 0xffff) <= r[1]) {
@@ -371,9 +705,9 @@ export function pick1EE5F0(m, ped, range, wanted) {
         }
         // [WF] MAIN e.g. 0x1EE65C..0x1EE674: type == wanted and +0x14 > -1 -> ECX = EBX
         if ((wanted & 0xff) === type && m.i16(ebx + 0x14) > -1) ecx = ebx;
-      } else if (type === 1 || type === 11 || type === 13 || type === 14 || type === 15) {
+      } else if (type === 1 || type === 11 || (!dd && (type === 13 || type === 14 || type === 15))) {
         if ((wanted & 0xff) === type) ecx = ebx; // [WF] MAIN 0x1EE83C..0x1EE845 / 0x1EE895..0x1EE89E
-      } else if (type === 17 || type === 18 || type === 19) {
+      } else if (type === 17 || type === 18 || type === 19 || (dd && (type === 13 || type === 14 || type === 15))) { // DD 0x1F17FF / 0x1F184C
         // [WF] MAIN 0x1EE850..0x1EE891: needs +0x14 >= (u16 [0x20E76A + 2*type] * 10) / 100 (IDIV, signed)
         if ((wanted & 0xff) === type && m.i16(ebx + 0x14) > -1) {
           const need = ((m.u16(m.g.x20e76a + 2 * type) * 10) / 100) | 0; // non-negative: truncation == IDIV

@@ -247,7 +247,7 @@ export function worldUpdate(machine, ctx, options = {}) {
   if (options.portPeds === false) options.unported?.("0x1E8140", machine);
   else runPeds(machine, ctx);
   updateWeapons(level, run);
-  worldTail(machine, ctx.tail, { map: ctx.mapFor(level.u16(MAP_ID)), col: ctx.peds.col, sounds: ctx.sounds, loop: options.loop }); // loop: the mission loop EBX (DD effects state 14 reads it) // sounds: drafts/missions (0x1EC810)
+  worldTail(machine, ctx.tail, { map: ctx.mapFor(level.u16(MAP_ID)), col: ctx.peds.col, sounds: ctx.sounds, loop: options.loop, ail: options.ail }); // loop: the mission loop EBX (DD effects state 14 reads it) // sounds: drafts/missions (0x1EC810)
 }
 
 // MAIN 0x1DBDE0: ages the click latches set by the mouse callback. For the

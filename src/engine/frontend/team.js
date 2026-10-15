@@ -163,6 +163,10 @@ const s8 = (v) => (v << 24) >> 24;
 // call 0x1D3D6E: data writes + the initial stack locals.
 export function teamEntry(m, ctx) {
   gate(m, 0x1d3bf0); // [WF] build verdict (verdicts.js)
+  // [WF] DD 0x1D619D..0x1D622D: with the network flag [0x21DB57] set and [0x20CB94] == 0 the DD team
+  // entry swaps player record 0 / weapons / mods / research state with their backups (0x206B89 x4,
+  // as the DD map entry, screens.js swap206B89) and sets [0x20CB94] := 1. Network only: kept throwing.
+  if (m.build.id === "dd" && m.u8(m.g.x214b75) !== 0 && u32(m, m.dg.d20cb94) === 0) throw new Unported(0x1d61c3, "dd: network team entry swaps the backup blocks");
   m.setU8(m.g.x214b6f, 0); // [WF] MAIN 0x1D3C1E
   m.setU8(m.g.x214b6e, 0); // [WF] MAIN 0x1D3C24
   m.setU8(m.g.x2095c2, 0); // [WF] MAIN 0x1D3C2A
@@ -211,9 +215,10 @@ export function teamFrame(m, ctx, events, opts = {}) {
   // [WF] DD 0x1D6190: the entry, the pacer iteration, the left-click latch and hit test
   // (DD 0x1D7EA7..0x1D7F03), the switch (table DD 0x1D6120) cases 0..8, 0x16, 0x17 and the
   // end of iteration / exit (DD 0x1D8A6C..0x1D8ADB) were compared with base (same rules,
-  // stride 0x42D, g addresses). Dragging and the right button are not compared yet.
-  if (m.build.id === "dd" && L.drag !== 0) throw new Unported(0x1d7bd9, "dd: team drag (DD 0x1D7BD9..)");
-  if (m.build.id === "dd" && m.u8(m.g.x214b6e) !== 0) throw new Unported(0x1d7f06, "dd: team right click (DD 0x1D7F06..)");
+  // stride 0x42D, g addresses). [WF] DD 0x1D7BD9..0x1D7EA2 (held item drawn / drop: box rectangles,
+  // 0x1D96F0 = base 0x1D74D0, slot stores, free-slot scan, back to the key hit test DD 0x1D7C7F) and
+  // DD 0x1D7F06..0x1D822F (right click: refill all, pick up slot button-11 + compaction, box toggle
+  // with [0x20CE12] = g.x2095c2) are base 0x1D57DA..0x1D5EB1 modulo stack locals, stride 0x42D and g.
   if (m.u8(m.g.x214b70) !== 0 && L.drag !== 0) {
     // [WF] MAIN 0x1D57DA..0x1D5877: held item drawn at the cursor (drawing only)
   } else if (L.drag !== 0) {

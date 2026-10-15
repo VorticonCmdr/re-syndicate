@@ -89,9 +89,19 @@ export function applyEvents(m, events) {
 export function cursorDraw(m) {
   m.setU16(m.g.x20909c, 1); // [WF] MAIN 0x1F5694
   setU32(m, m.g.x211f70, u32(m, m.g.x209398)); // [WF] MAIN 0x1F569D..0x1F56A2 (excluded: presentation)
-  if (m.u8(m.g.x218135) !== 1) throw new Unported(0x1f53b0, `cursor in video mode ${m.u8(m.g.x218135)}`);
-  m.setU16(m.g.x20908c, m.u16(m.g.x2093c0)); // [WF] MAIN 0x1F5353.. (excluded: presentation)
-  m.setU16(m.g.x209090, m.u16(m.g.x2093c2));
+  // [WF] MAIN 0x1F5353..0x1F540D cursor position by video mode [0x218135] (as sim/refresh.js saveUnder):
+  // mode 1 (13h) the mouse position; mode 2 (12h, e.g. the front end reached from a mission by F10
+  // without the campaign's mode switch) x - 0x10 (+0x280 if negative), y - 0x10; else both - 0x20.
+  const mode = m.u8(m.g.x218135), mx = m.u16(m.g.x2093c0), my = m.u16(m.g.x2093c2);
+  const s16c = (v) => (v << 16) >> 16;
+  if (mode === 1) { m.setU16(m.g.x20908c, mx); m.setU16(m.g.x209090, my); } // [WF] MAIN 0x1F53FB..0x1F540D (excluded: presentation)
+  else {
+    let x = mode === 2 ? s16c(mx - 0x10) : s16c(s16c(mx - 0x10) - 0x10); // [WF] MAIN 0x1F53C4..0x1F53CA / 0x1F5385..0x1F538F
+    if (x < 0) x = s16c(x + 0x280); // [WF] MAIN 0x1F53CE..0x1F53D4 / 0x1F5393..0x1F5399
+    m.setU16(m.g.x20908c, x & 0xffff);
+    m.setU16(m.g.x209090, (mode === 2 ? my - 0x10 : s16c(my - 0x10) - 0x10) & 0xffff); // [WF] MAIN 0x1F53DE..0x1F53E8 / 0x1F53A3..0x1F53B1
+  }
+  // [WF] MAIN 0x1F5498..0x1F567B background save to 0x190B90 and the blit (0x200FB0 / 0x200F22): pixels only
   m.setU16(m.g.x209094, 0x10); // [WF] MAIN 0x1F5683
 }
 export const cursorDone = (m) => m.setU16(m.g.x20909c, 0); // [WF] MAIN 0x1F570F
@@ -297,14 +307,15 @@ export function enter1EBF20(m, ctx, state) {
   setU32(m, m.g.x20909c, 1); // [WF] MAIN 0x1EBF97
 }
 // 0x1EBC38..0x1EBC60: end of a dispatcher iteration (state != 10), then the
-// top of the next one (0x1EB8B3..0x1EB8EB).
+// top of the next one (0x1EB8B3..0x1EB8EB). Returns 6 when the loop top turns
+// the state into 6 because F10 is held (0x1EB8BE..0x1EB8C7), else undefined.
 export function dispatcherTail(m, state) {
   setU32(m, m.g.x20fe28, 5); // [WF] MAIN 0x1EBC41
   if (state !== 10 && !(m.build.id === "dd" && state === 6)) cursorDraw(m); // [WF] MAIN 0x1EBC4C; DD 0x1EEABD..0x1EEAC7 also skips state 6
   cursorDone(m); // [WF] MAIN 0x1EBC56 (after the 0x1EBEC0 present)
   if (state === 10) return;
   if (state === 6) throw new Unported(0x1eb8b8, "quit");
-  if (m.u8(m.g.x2122f8) !== 0) throw new Unported(0x1eb8c7, "F10 held: state 6");
+  if (m.u8(m.g.x2122f8) !== 0) return 6; // [WF] MAIN 0x1EB8BE..0x1EB8C7 F10 -> state 6 (the caller runs the quit path)
   // [WF] MAIN 0x1EB8D7 0x1EBE20 (heap), switch at 0x1EB8EB
 }
 // After a screen function returned `state` (prev = the state that ran):
@@ -312,7 +323,8 @@ export function dispatcherTail(m, state) {
 export function dispatcherNext(m, ctx, prev, state) {
   if (m.build.id === "dd" && state === 4) throw new Unported(0x1eea7d, "DD: return 4 -> state 7 with the network flag [0x21DB57] := 1"); // [WF] DD 0x1EEA74..0x1EEA8C
   if (state === 10) return "exit";
-  if (state === prev || state === 6) throw new Unported(0x1ebc28, `state ${state} without a transition`);
+  if (state === 6) return "quit"; // [WF] MAIN 0x1EBC2A..0x1EBC2D: no 0x1EBF20, tail, loop top 0x1EB8B3 -> exit 0x1EBC66 (caller)
+  if (state === prev) throw new Unported(0x1ebc28, `state ${state} without a transition`);
   return "enter";
 }
 
@@ -326,7 +338,7 @@ export function mainMenuSegment(m, ctx, events) {
   if (m.build.id === "dd") throw new Unported(0x1ee6e2, "dd: atomic main-menu segment (base rows); DD recordings run per iteration (menus.js mainMenuIterationDD)");
   enter1EBF20(m, ctx, 0);
   applyEvents(m, events);
-  dispatcherTail(m, 0);
+  if (dispatcherTail(m, 0) === 6) throw new Unported(0x1eb8c7, "F10 held: state 6");
   // case 0 (0x1EB8F3): title, hover row from [0x2093C2] (locals), item draws
   if (m.u8(m.g.x214b6f) === 0) throw new Unported(0x1eb9c3, "main menu without a click: free-running iterations");
   m.setU8(m.g.x214b6f, 0); // [WF] MAIN 0x1EB9CB
@@ -379,14 +391,27 @@ function avail1DCD90(m, c) {
   }
   return 0;
 }
+// [WF] DD 0x206B89(a, b, n): swaps n bytes of a and b. n & 3 == 0: n/4 dwords; n & 2: n bytes
+// (byte loop, ECX = n); otherwise (n & 3 == 1) n >> 1 words, so the last byte stays. The blocks
+// the callers pass do not overlap, so the element size does not change the result otherwise.
+export function swap206B89(m, a, b, n) {
+  const k = (n & 3) === 0 || (n & 2) ? n : (n >>> 1) * 2; // [WF] DD 0x206B91..0x206BA2, 0x206BC7, 0x206BEA
+  for (let i = 0; i < k; i++) { const t = m.u8(a + i); m.setU8(a + i, m.u8(b + i)); m.setU8(b + i, t); } // [WF] DD 0x206BAA / 0x206BC9 / 0x206BED
+}
 // 0x1DBE30 entry up to the first pacer call (0x1DBE8E).
 function mapEntry(m, ctx) {
   // [WF] DD 0x1DE6D9..0x1DE74B: with the DD-only dword [0x20CB94] == 1 (set to 2 by the restart
   // case 0x1EE9CD; FRONTEND.md) the DD map first copies player record 0 and three other blocks
-  // (0x206B89 x4) and clears it; not reached by dd-menu1 (0 at 116.enterScreen). The rest of the
+  // (0x206B89 x4: swaps, not copies) and clears it; not reached by dd-menu1 (0 at 116.enterScreen). The rest of the
   // DD entry 0x1DE6D0..0x1DE77E makes the same writes as base (net flag [0x21DB57] at 0x1DE6E2,
   // latches 0x1DE753/0x1DE759, [0x20C8E0] = 1 / 0x1D01C0(0x20C818) / 0x1DEE90 / [0x20C8E0] = 0).
-  if (m.build.id === "dd" && u32(m, m.dg.d20cb94) === 1) throw new Unported(0x1de6ed, "DD map entry with [0x20CB94] == 1 (record copies)");
+  if (m.build.id === "dd" && u32(m, m.dg.d20cb94) === 1) { // [WF] DD 0x1DE6D9..0x1DE6EB
+    swap206B89(m, m.g.x2124cc, m.g.x2124cc + 8 * m.build.player.stride, 0x42d); // [WF] DD 0x1DE6ED..0x1DE701 player record 0 <-> record 8 (0x21D634)
+    swap206B89(m, m.g.x20bc24, m.dg.d2143f0, 0x2724); // [WF] DD 0x1DE704..0x1DE718 weapon table <-> 0x2143F0
+    swap206B89(m, m.g.x2097b0, m.dg.d211f7c, 0x2286); // [WF] DD 0x1DE71B..0x1DE72F mods table <-> 0x211F7C
+    swap206B89(m, m.g.x2095c4, m.dg.d211d90, 0x1e9); // [WF] DD 0x1DE732..0x1DE748 research state <-> 0x211D90
+    setU32(m, m.dg.d20cb94, 0); // [WF] DD 0x1DE741 EBX = 0, 0x1DE74B
+  }
   m.setU8(m.g.x214b6f, 0); // [WF] MAIN 0x1DBE3C
   m.setU8(m.g.x214b6e, 0); // [WF] MAIN 0x1DBE47
   m.setU8(m.g.x214b75, 0); // [WF] MAIN 0x1DBE52
@@ -486,8 +511,10 @@ export function mapExit(m, ctx, state) {
     // 0x1EC310(0x214C58, [0x214B5E]): mission text "data/miss%02.2d.dat"
     const dst = m.g.x214c58;
     m.setU8(dst, 0); // [WF] MAIN 0x1EC31x
-    if (m.u8(m.g.x20e53d) !== 0) throw new Unported(0x1ec310, "language-specific mission text");
-    const name = `data/miss${String(m.u16(m.g.x214b5e)).padStart(2, "0")}.dat`;
+    // [WF] MAIN 0x1EC31C..0x1EC353 / DD 0x1EF20C..0x1EF243: language 0 sprintf "data/miss%02.2d.dat"
+    // (0x207CF4), else "data/miss%01d%02.2d.dat" (0x207D08) with the language byte first (MISS1NN.DAT ...)
+    const lang = m.u8(m.g.x20e53d), nn = String(m.u16(m.g.x214b5e)).padStart(2, "0");
+    const name = lang === 0 ? `data/miss${nn}.dat` : `data/miss${lang}${nn}.dat`;
     const size = load1CF1D0(m, ctx, name, dst); // [WF] MAIN 0x1EC3xx 0x1CF1D0
     m.setU8(dst + size, 0); // [WF] MAIN 0x1EC3xx param_1[0x1CF240(name)] = 0
   }
@@ -660,7 +687,7 @@ export function enterScreen(m, ctx, state, events, hooks = {}) {
   if (SCREEN_FN[state] !== undefined) gate(m, SCREEN_FN[state]); // [WF] and the screen entered through it
   enter1EBF20(m, ctx, state);
   applyEvents(m, events);
-  dispatcherTail(m, state);
+  if (dispatcherTail(m, state) === 6) return { quit: true }; // [WF] MAIN 0x1EB8C7 F10: state 6 before the loop head (runtime: menus.js quit path)
   hooks.head?.(state); // [WF] MAIN 0x1EB8D7
   if (state === 2) { setU32(m, m.g.x20909c, 0); mapEntry(m, ctx); return; } // [WF] MAIN 0x1EBB59..0x1EBB66
   if (state === 9) { m.setU8(m.g.x214b75, 0); briefEntry(m, ctx); return; } // [WF] MAIN 0x1EBBEF..0x1EBC03

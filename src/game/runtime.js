@@ -8,7 +8,7 @@
 //                            restart (5), map (2), brief (9), team (7, all modes),
 //                            research (11), debrief (8) via the 0x1EBF20 dispatcher
 //                            (drafts/integrate2: menus.js, team.js, research.js)
-//        0x1C4221            AL != 0 -> quit (Unported)      (sync "frontendExit")
+//        0x1C4221            AL != 0 -> quit: phase "quit"   (sync "frontendExit")
 //        0x1C4229 0x1D77E0, 0x1C422E 0x1D9720                (syncs "bracketA/B/C")
 //        0x1C4233 / 0x1C430C [0x214B2C] & 1 and 0x1C4244 F10 [0x2122F8] -> exit
 //        pass 0 head: order 1 -> 0x1D92EB (sync "missionStart"), 0x1D9362
@@ -17,6 +17,11 @@
 //        0x1C4319 missionExitTail, 0x1C432C exitToPersist, 0x1D8700, 0x1EBFB0 +
 //        front-end re-entry (syncs "missionExit", "exitTail", "persist",
 //        "campaign", "enterScreen"), debrief 0x1CD020 (sync "debrief")
+//        F10 held: 0x1C4333 (mission exit) -> 0x1C421C dispatcher prologue again,
+//        0x1C4369 (after the outcome) -> 0x1C4210 returns (phase "quit")
+//        quit: main's shutdown 0x1DB9D2.. (timers, frees, video mode, exit to
+//        DOS) is not modelled; the runtime stops in phase "quit" and every
+//        later step() returns { quit: true }
 // Sync names are the stop names of tools/oracle-menu.js, so a recording can be
 // compared stop by stop (tools/check-runtime.js). The free-running screens
 // sync at their loop heads, which oracle-menu records since menu5:
@@ -234,6 +239,10 @@ export class Game {
   setFrontEnv(env) {
     const f = this.ctx.frontend;
     f.env = { ...env };
+    // Quit exit 0x1EBC66 (menus.js frontEndExit) frees the same two front-end tables as the team
+    // ACCEPT exit; when the segment's environment has no heap words for it, the ACCEPT exit's
+    // (env "accept") are used. [WF] environment model: the process ends right after, nothing reads them.
+    if (!env.heapGlobals) f.env.exitHeap = () => this.envFor("accept").heapGlobals;
     if (env.alloc) f.session.alloc = 0; // screens.js load1CEC20 indexes env.alloc with a session counter that is never reset
   }
   sync(name) {
@@ -319,6 +328,7 @@ export class Game {
       case "pass": return this.passStep();
       case "missionExit": return this.exitStep();
       case "debrief": return this.debriefStep();
+      case "quit": return { quit: true };
       default: throw new Error(`runtime phase ${this.phase}`);
     }
   }
@@ -421,7 +431,12 @@ export class Game {
       const inp = this.take("debriefEntry");
       this.setFrontEnv({ dosHandle: env.dosHandle, ...env });
       const ev = [...this.pending.splice(0), ...(inp.events ?? [])];
-      X.debriefEntry(this.m, this.ctx, 8, ev, this.heads);
+      const de = X.debriefEntry(this.m, this.ctx, 8, ev, this.heads);
+      if (de?.quit) { // F10 at the loop top 0x1EB8C7: head, case 6, tail, exit 0x1EBC66
+        this.queueFlic(this.entryFlic(8), 5);
+        const q = M.quitFromTop(this.m, this.ctx, this.heads);
+        return this.quit(q.quit);
+      }
       this.sync("debrief");
       this.queueFlic(this.entryFlic(8), 5);
       this.phase = "debrief";
@@ -435,7 +450,12 @@ export class Game {
     this.setFrontEnv(env);
     const ev = [...this.pending.splice(0), ...(inp.events ?? [])];
     for (const e of keysOnly(ev)) keyEvent(this.m, e.key & 0xff);
-    S.enterScreen(this.m, this.ctx, s, mouseOnly(ev), this.heads);
+    const es = S.enterScreen(this.m, this.ctx, s, mouseOnly(ev), this.heads);
+    if (es?.quit) { // F10 at the loop top 0x1EB8C7 after the entry: head, case 6, tail, exit 0x1EBC66
+      this.queueFlic(this.entryFlic(s), 5);
+      const q = M.quitFromTop(this.m, this.ctx, this.heads);
+      return this.quit(q.quit);
+    }
     this.sync(FRAME_SYNC[screen]);
     this.screen = screen;
     this.frameNo = 0;
@@ -478,7 +498,7 @@ export class Game {
       if (this.render) { this.frontBackground(this.entryFlic(0), 0); this.drawFront((S) => V.mainMenuFrame(S, this.front.bg, this.menuAssets(), this.m)); }
       return { free: true };
     }
-    const r = M.mainMenuIteration(this.m, this.ctx, ev);
+    const r = M.mainMenuIteration(this.m, this.ctx, ev, this.heads);
     this.applyLate(inp); // also before the quit stop 0x1C4221 (events during the exit FLIC / LOGGING OUT)
     if (r === null) {
       this.syncHead(0);
@@ -493,13 +513,18 @@ export class Game {
     this.entry = "dispatch";
     return { free: true };
   }
-  // State 6 (QUIT / F10): 0x1EBC66..0x1EBE16 ran (menus.js frontEndExit, AL = 1);
-  // main's shutdown after 0x1C4223 is not ported.
-  quit() {
-    this.sync("frontendExit");
-    throw this.quitUnported();
+  // State 6 (QUIT / F10): 0x1EBC66..0x1EBE16 ran (menus.js frontEndExit, AL = 1):
+  // 0x1C4221 TEST AL,AL; 0x1C4223 JNE 0x1C436F -> 0x1C4210 returns to main
+  // 0x1DB9D2, whose shutdown (wait, timers, frees, video mode, exit to DOS)
+  // ends the process: the runtime stops in phase "quit" (nothing follows).
+  // [WF] MAIN 0x1C4221..0x1C4223 / DD 0x1C5A71..0x1C5A73
+  quit(al = 1, sync = true) {
+    if (sync) this.sync("frontendExit"); // 0x1C4221
+    this.phase = "quit";
+    this.screen = null;
+    this.quitAL = al;
+    return { quit: true };
   }
-  quitUnported() { const a = at(this.build, 0x1c4223, 0x1c5a73); return new Unported(a, `unported path at MAIN 0x${a.toString(16).toUpperCase()} (front end returned quit)`); }
 
   // Configure company 0x1CB5F0 (state 1): one loop iteration per step.
   // [WF] menus.js (drafts/menus2), UNVERIFIED. Keys reach the ISR and, while
@@ -580,11 +605,17 @@ export class Game {
       this.sync("frontendExit"); // 0x1C4221
       this.queueFlic(EXIT_FLIC.team, 5);
       this.screen = null;
-      if (quit) throw this.quitUnported();
+      if (quit) { this.phase = "quit"; this.quitAL = quit; return { quit: true }; } // AL != 0 at 0x1C4221 (sync above)
       this.phase = "loading";
       return { free: true };
     }
-    S.screenExit(this.m, this.ctx, screen, r);
+    const nx = S.screenExit(this.m, this.ctx, screen, r);
+    if (nx === "quit") { // a screen returned 6: 0x1EBC2A (no 0x1EBF20), tail, loop top 0x1EB8B8 -> exit 0x1EBC66
+      this.queueFlic(EXIT_FLIC[screen], 5);
+      this.screen = null;
+      const q = M.quitAfterReturn(this.m, this.ctx);
+      return this.quit(q.quit);
+    }
     this.sync("enterScreen");
     this.entry = "dispatch";
     this.queueFlic(EXIT_FLIC[screen], 5);
@@ -667,7 +698,8 @@ export class Game {
     const retry = keys.length && typeof this.input?.requeue === "function" ? Uint8Array.from(m.bytes) : null;
     try { passTail(m, this.ctx, { prevLoop, mouse: mouseOnly(ev), ...hooks }); }
     catch (e) {
-      if (!(retry && e?.address === 0x1c4e28)) throw e;
+      // 0x1C4E28: won/lost wait for the SPACE/ESC release; 0x1C4624: the P pause (objectives.js pause1C4624)
+      if (!(retry && (e?.address === 0x1c4e28 || e?.address === 0x1c4624))) throw e;
       m.bytes.set(retry);
       this.input.requeue(ev);
       this.passRetry = true;
@@ -700,6 +732,7 @@ export class Game {
     this.sync("exitTail");
     this.pending.push(...(this.take("exitTail").events ?? []));
     const p = X.exitToPersist(m); // -> 0x1D8700
+    if (p === null) return this.f10Reentry(); // F10 held: 0x1C4333 -> 0x1C421C
     this.sync("persist");
     this.pending.push(...(this.take("persist").events ?? []));
     X.run1D8700(m, p); // -> 0x1EBFB0
@@ -709,10 +742,38 @@ export class Game {
     this.setFrontEnv(env);
     const ev = [...this.pending.splice(0), ...(inp.events ?? [])];
     const state = X.campaignToFrontEnd(m, ctx, ev, { flicSkipFrame: inp.flicSkipFrame ?? 0x10000 }); // outcome FLIC: recorded skip frame, else played to its end (drafts/ai4)
+    if (state === null) return this.quit(1, false); // F10 down after the outcome: 0x1C4369 not taken, 0x1C4210 returns (no 0x1C4221)
     this.sync("enterScreen");
     this.entry = "prologue"; // 0x1EB88E
     this.v12 = null;
     this.queueFlic("data/mscrenup.dat", 5);
+    this.state = state;
+    this.phase = "enter";
+    return { free: true };
+  }
+
+  // F10 held at the mission exit: 0x1C4333 JNE 0x1C421C, CALL 0x1EB630 again
+  // (no persistence, no campaign). The prologue's entry case follows
+  // [0x2095C0] as the mission left it: 3 (first mission) replays the title
+  // (titleStep), 0/1/2 go through exit.js frontEndReentry. The loop top
+  // after the entry then turns a still-held F10 into the quit.
+  f10Reentry() {
+    const m = this.m;
+    this.v12 = null;
+    if (m.u8(m.g.x2095c0) === 3) { // [WF] MAIN 0x1EB78C table 0x1EB5F0[3] = 0x1EB794
+      this.phase = "title";
+      this.titleRun = { shown: 0, frames: null, raw: [] };
+      return { free: true };
+    }
+    const env = this.envFor("campaign");
+    const inp = this.take("campaign");
+    this.setFrontEnv(env);
+    const ev = [...this.pending.splice(0), ...(inp.events ?? [])];
+    const mode = m.u8(m.g.x2095c0);
+    const state = X.frontEndReentry(m, this.ctx, ev);
+    this.sync("enterScreen");
+    this.entry = "prologue"; // 0x1EB88E
+    if (mode === 1 || mode === 2) this.queueFlic("data/mscrenup.dat", 5);
     this.state = state;
     this.phase = "enter";
     return { free: true };

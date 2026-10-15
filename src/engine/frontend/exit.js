@@ -30,6 +30,7 @@ import { missionExitTail, run1EF970 } from "./brackets.js";
 import { pickName1D7570, newGame } from "./newgame.js";
 import { mouseEvent } from "../sim/input.js";
 import { run1EA1C0 } from "./research-commit.js";
+import { submitRecovered } from "./ddsave.js";
 
 export { missionExitTail, Unported };
 const u32 = (m, a) => m.view.getUint32(m.offset(a, 4), true);
@@ -47,9 +48,19 @@ const PED_SIZE = 0x5c; // PED = g.x220140, PED_END = g.x225d40
 function cursorDraw(m) { // 0x1F568E
   m.setU16(m.g.x20909c, 1); // [WF] MAIN 0x1F5694
   setU32(m, m.g.x211f70, u32(m, m.g.x209398)); // [WF] MAIN 0x1F569D..0x1F56A2 (excluded: presentation)
-  if (m.u8(m.g.x218135) !== 1) throw new Unported(0x1f53b0, `cursor in video mode ${m.u8(m.g.x218135)}`);
-  m.setU16(m.g.x20908c, m.u16(m.g.x2093c0)); // [WF] MAIN 0x1F5353.. (excluded: presentation)
-  m.setU16(m.g.x209090, m.u16(m.g.x2093c2));
+  // [WF] MAIN 0x1F5353..0x1F540D cursor position by video mode [0x218135] (as sim/refresh.js saveUnder):
+  // mode 1 (13h) the mouse position; mode 2 (12h, e.g. the front end reached from a mission by F10
+  // without the campaign's mode switch) x - 0x10 (+0x280 if negative), y - 0x10; else both - 0x20.
+  const mode = m.u8(m.g.x218135), mx = m.u16(m.g.x2093c0), my = m.u16(m.g.x2093c2);
+  const s16c = (v) => (v << 16) >> 16;
+  if (mode === 1) { m.setU16(m.g.x20908c, mx); m.setU16(m.g.x209090, my); } // [WF] MAIN 0x1F53FB..0x1F540D (excluded: presentation)
+  else {
+    let x = mode === 2 ? s16c(mx - 0x10) : s16c(s16c(mx - 0x10) - 0x10); // [WF] MAIN 0x1F53C4..0x1F53CA / 0x1F5385..0x1F538F
+    if (x < 0) x = s16c(x + 0x280); // [WF] MAIN 0x1F53CE..0x1F53D4 / 0x1F5393..0x1F5399
+    m.setU16(m.g.x20908c, x & 0xffff);
+    m.setU16(m.g.x209090, (mode === 2 ? my - 0x10 : s16c(my - 0x10) - 0x10) & 0xffff); // [WF] MAIN 0x1F53DE..0x1F53E8 / 0x1F53A3..0x1F53B1
+  }
+  // [WF] MAIN 0x1F5498..0x1F567B background save to 0x190B90 and the blit (0x200FB0 / 0x200F22): pixels only
   m.setU16(m.g.x209094, 0x10); // [WF] MAIN 0x1F5683
 }
 const cursorDone = (m) => m.setU16(m.g.x20909c, 0); // [WF] MAIN 0x1F570F
@@ -69,9 +80,13 @@ function hit1D6E50(m, table, mouse, end) {
 }
 
 // ------------------------------------------------------------ 0x1C432C -> 0x1D8700
+// Returns the 0x1D8700 argument, or null when F10 is held ([0x2122F8] != 0):
+// 0x1C4333 JNE 0x1C421C skips the persistence and the campaign and calls the
+// front-end dispatcher 0x1EB630 again (prologue + entry case on [0x2095C0]:
+// frontEndReentry, or title.js for 3); its loop top then sees F10 (quit).
 export function exitToPersist(m) {
   gate(m, 0x1c432c); // [WF] build verdict (verdicts.js)
-  if (m.u8(m.g.x2122f8) !== 0) throw new Unported(at(m, 0x1c4333, 0x1c5b8c), "F10 held at mission exit: front end forces state 6 (quit)"); // [WF] MAIN 0x1C432C..0x1C4333
+  if (m.u8(m.g.x2122f8) !== 0) return null; // [WF] MAIN 0x1C432C..0x1C4333 / DD 0x1C5B85..0x1C5B8C
   setU32(m, m.g.x20909c, 1); // [WF] MAIN 0x1C4349
   setU32(m, m.g.x209094, 0); // [WF] MAIN 0x1C434F
   return m.u16(m.g.x214b46); // [WF] MAIN 0x1C4340..0x1C4348 PUSH (zero-extended word)
@@ -273,9 +288,10 @@ function reload1EC04F(m, ctx) {
 // ------------------------------------------------------------ 0x1C4362 -> 0x1EB630 entry case -> 0x1EBF20(state)
 // Returns the state passed to 0x1EBF20. events: arrive before the entry FLIC
 // (mscrenup), e.g. the ESC release after an abort.
+// Also the F10 path from the mission exit (0x1C4333 -> 0x1C421C), which
+// reaches the prologue with [0x2095C0] as the mission left it.
 export function frontEndReentry(m, ctx, events = []) {
   gate(m, 0x1ebfb0); // [WF] build verdict (verdicts.js): campaign re-entry case of the 0x1EB630 prologue
-  if (m.u8(m.g.x2122f8) === 1) throw new Unported(at(m, 0x1c4369, 0x1c5bc2), "F10 after the outcome: 0x1C4210 returns (quit)"); // [WF] MAIN 0x1C4362..0x1C4369
   // 0x1C421C CALL 0x1EB630: the prologue (asset loads, sprite fix-ups, buffer
   // pointers, latch clear, [0x20FE28] = 5) is title.js's, which stops with
   // Unported at the entry-case jump 0x1EB78C for [0x2095C0] != 3.
@@ -286,7 +302,15 @@ export function frontEndReentry(m, ctx, events = []) {
   }
   let state;
   if (mode === 0) state = 0; // [WF] MAIN 0x1EB828..0x1EB82A (jump table 0x1EB5F0[0]) UNVERIFIED
-  else if (mode === 1) { // [WF] MAIN 0x1EB830 (table 0x1EB5F0[1])
+  else if (mode === 2) { // [WF] MAIN 0x1EB7F5 (table 0x1EB5F0[2]; DD 0x1EE5FB): the title case's mscrenup tail
+    copyBytes(m, m.g.x20fe2c, m.g.x207c68, 18); // [WF] MAIN 0x1EB7F5..0x1EB805 "data/mscrenup.dat"
+    if (m.u8(m.g.x214b7a) && m.u8(m.g.x2093af)) ctx.ail?.playSample?.(1); // [WF] MAIN 0x1EB807 0x1EC860(1): no region bytes
+    for (const e of events) apply(m, e); // before the FLIC's 0x1F059A reset
+    events = [];
+    flic1F0588(m, ctx, 0, 1, m.g.x20f988); // [WF] MAIN 0x1EB818
+    m.setU8(m.g.x2095c1, 1); // [WF] MAIN 0x1EB81D..0x1EB822
+    state = 0; // [WF] MAIN 0x1EB828..0x1EB82A
+  } else if (mode === 1) { // [WF] MAIN 0x1EB830 (table 0x1EB5F0[1])
     copyBytes(m, m.g.x20fe2c, m.g.x207c68, 18); // [WF] MAIN 0x1EB830..0x1EB840 "data/mscrenup.dat"
     if (m.u8(m.g.x214b7a) && m.u8(m.g.x2093af)) ctx.ail?.playSample?.(1); // [WF] MAIN 0x1EB842 0x1EC860(1): no region bytes
     for (const e of events) apply(m, e); // before the FLIC's 0x1F059A reset
@@ -302,9 +326,13 @@ export function frontEndReentry(m, ctx, events = []) {
 }
 
 // Segment campaign (0x1EBFB0 entry) -> 0x1EBF20 entry.
+// Returns null when F10 is down after the outcome: 0x1C4362 CMP [0x2122F8], 1;
+// JNE 0x1C421C not taken -> 0x1C436F, 0x1C4210 returns to main 0x1DB9D2
+// (shutdown, no LOGGING OUT exit, no dispatcher).
 export function campaignToFrontEnd(m, ctx, events = [], opts = {}) {
   gate(m, 0x1ebfb0); // [WF] build verdict (verdicts.js)
   run1EBFB0(m, ctx, opts);
+  if (m.u8(m.g.x2122f8) === 1) { for (const e of events) apply(m, e); return null; } // [WF] MAIN 0x1C4362..0x1C4369 / DD 0x1C5BBB..0x1C5BC2
   return frontEndReentry(m, ctx, events);
 }
 
@@ -329,7 +357,7 @@ export function debriefEntry(m, ctx, state, events = [], hooks = {}) {
   for (const e of events) apply(m, e);
   setU32(m, m.g.x20909c, 0); // [WF] MAIN 0x1EB896..0x1EB89C
   if (state === 10 || state === 6) throw new Unported(0x1eb8a5, `state ${state} right after re-entry`); // [WF] MAIN 0x1EB8A2 / 0x1EB8B3
-  if (m.u8(m.g.x2122f8) !== 0) throw new Unported(0x1eb8c7, "F10 held: state 6"); // [WF] MAIN 0x1EB8BE..0x1EB8C7
+  if (m.u8(m.g.x2122f8) !== 0) return { quit: true }; // [WF] MAIN 0x1EB8BE..0x1EB8C7 F10: state 6, the rest is menus.js quitFromTop
   hooks.head?.(state); // [WF] MAIN 0x1EB8D7 0x1EBE20 (heap); switch 0x1EB8EB table 0x1EB600 (runtime stop "mainMenuFrame")
   if (state !== 8) throw new Unported(0x1eb8eb, `screen ${state} after re-entry (not ported here)`);
   // [WF] MAIN 0x1EBBE8 CALL 0x1CD020 -> stop at its entry
@@ -354,20 +382,9 @@ export function debrief(m, ctx, events = []) {
   m.setU8(m.g.x2122b5, 0); // [WF] MAIN 0x1CD05E
   m.setU8(m.g.x2122d0, 0); // [WF] MAIN 0x1CD064
   const rec = REC_SIZE * m.i16(m.g.x214b46); // MOVSX, [WF] MAIN 0x1CD06D..0x1CD08B
-  for (let i = 0; i < 4; i++) { // [WF] MAIN 0x1CD06A / 0x1CD728..0x1CD733
-    const s = rec + 40 * m.u8(m.g.x214ad4 + i);
-    // BUILD: stride
-    if (m.u8((m.g.x2124cc + 0x124) + s) === 0 || m.i16((m.g.x2124cc + 0x11e) + s) <= 0) continue; // [WF] MAIN 0x1CD0B0..0x1CD0C5
-    for (let k = 0; k < 8; k++) { // [WF] MAIN 0x1CD0CB / 0x1CD717..0x1CD722
-      // BUILD: stride
-      const t = m.u16((m.g.x2124cc + 0x127) + s + 4 * k); // [WF] MAIN 0x1CD11D
-      if (t === 0) continue;
-      const e = Math.imul(t - 1, 0x1f5); // [WF] MAIN 0x1CD12D..0x1CD136
-      if (m.i16(m.g.x20bc35 + e) !== -1 && m.u16(m.g.x20bc35 + e) !== 0) continue; // [WF] MAIN 0x1CD13C..0x1CD150
-      if (i32(m, m.g.x20bc25 + e) >= 0) continue; // [WF] MAIN 0x1CD1BB..0x1CD1C3
-      throw new Unported(0x1cd1c9, "recovered weapon submitted to research (0x20BC25 negate, 0x2095CD/0x20BC37 progress, 0x1EA1C0)");
-    }
-  }
+  // [WF] MAIN 0x1CD06A..0x1CD733 team slots: recovered weapons submitted to research (0x1CD1C9..0x1CD711,
+  // ddsave.js submitRecovered, the rule of menus.js debriefStart; was a throw at 0x1CD1C9; UNVERIFIED)
+  submitRecovered(m, (mm) => run1EA1C0(mm, ctx));
   // BUILD: stride
   setU32(m, m.g.x2124cc + 4 + rec, Math.imul(u32(m, m.g.x2124cc + 4 + rec), 4)); // [WF] MAIN 0x1CD764..0x1CD77A (LEA ECX*4)
   setU32(m, m.g.x214b36, Math.imul(u32(m, m.g.x214b36), 4)); // [WF] MAIN 0x1CD75E..0x1CD76A, 0x1CD7B7

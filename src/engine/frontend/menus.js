@@ -44,6 +44,7 @@ import { newGame, pickName1D7570 } from "./newgame.js";
 import { mouseEvent } from "../sim/input.js";
 import { run1EA1C0 } from "./research-commit.js";
 import { base } from "../builds.js";
+import { load1EF270, save1EF390, slotName1EF4E0 } from "./ddsave.js";
 
 export { Unported };
 const u32 = (m, a) => m.view.getUint32(m.offset(a, 4), true);
@@ -132,7 +133,7 @@ function free1CECD0(m, ctx, table) {
 }
 // Watcom heap words after the frees (environment input, as screens.js heapSettle).
 function heapSettle(m, ctx) {
-  const g = fe(ctx).env.heapGlobals;
+  const env = fe(ctx).env, g = env.heapGlobals ?? env.exitHeap?.(); // exitHeap: the runtime's fallback (runtime.js setFrontEnv)
   if (!g) throw new Unported(0x1f1441, "environment input heapGlobals not supplied");
   for (const [a, v] of Object.entries(g)) setU32(m, Number(a), v);
 }
@@ -161,26 +162,27 @@ function dispatcherTop(m, state) {
 export function enterState(m, ctx, state, events = [], hooks = {}) {
   gate(m, 0x1eb8d7); // [WF] build verdict (verdicts.js): dispatcher loop, not the title prologue
   if ([2, 7, 9, 11].includes(state)) throw new Unported(0x1eb8eb, `state ${state}: use screens.js enterScreen`);
-  // DD: these dispatcher cases (DD switch 0x1EE6F2, table 0x1EE3F0) are not compared with base yet:
-  // main menu re-entry 0x1EE6FA, configure 0x1EE93E, load/save 0x1EE9BF, restart 0x1EE9CD (sets [0x20CB94] := 2), debrief 0x1EEA21.
+  // DD switch 0x1EE6F2 (table 0x1EE3F0, 13 cases): main menu 0x1EE6FA, configure 0x1EE93E, load/save 0x1EE9BF,
+  // restart 0x1EE9CD (0x1D9AF0, then [0x20CB94] := 2), debrief 0x1EEA21 (return 4 -> 2, menus.js debriefExit).
   // DD states 0 and 1: the entry 0x1EEAA6 CALL 0x1EEE10 (identical to 0x1EBF20), the tail 0x1EEAAE..0x1EEAD6
   // and the loop top 0x1EE6BA..0x1EE6F2 make the base writes; case 0 is the main menu (mainMenuIterationDD),
   // case 1 0x1EE93E calls configure 0x1CCDD0 (configureEnter: same entry writes, [WF] DD 0x1CCDD0..0x1CCF50).
   // DD case 3 0x1EE9BF..0x1EE9C8 (CALL 0x1DD720, EAX -> [ESP+8]) and the post-switch 0x1EEA74..0x1EEAA6 match base 0x1EBBC3..0x1EBC30. [WF]
-  if (m.build.id === "dd" && state !== 0 && state !== 1 && state !== 3) throw new Unported(({ 3: 0x1ee9bf, 5: 0x1ee9cd, 8: 0x1eea21 })[state] ?? 0x1ee6f2, `dd: dispatcher state ${state} via 0x1EEE10 not compared`);
+  if (m.build.id === "dd" && ![0, 1, 3, 5, 8].includes(state)) throw new Unported(0x1ee6f2, `dd: dispatcher state ${state} via 0x1EEE10`);
   enter1EBF20(m, ctx, state); // [WF] MAIN 0x1EBC30 (or 0x1EB88E after the prologue)
   applyEvents(m, ctx, events);
   dispatcherTail(m, state);
   for (;;) {
     const s = dispatcherTop(m, state);
-    if (s === 6) return frontEndQuitTail(m, ctx, state);
+    if (s === 6) return frontEndQuitTail(m, ctx, state, hooks);
     hooks.head?.(s); // [WF] MAIN 0x1EB8D7 0x1EBE20 (presentation); switch 0x1EB8EB, table 0x1EB600
     if (s === 0) return { screen: "mainMenu" };
     if (s === 1) { configureEnter(m, ctx); return { screen: "configure" }; } // [WF] MAIN 0x1EBB49..0x1EBB4B; DD 0x1EE93E
     if (s === 3) { loadSaveEnter(m, ctx); return { screen: "loadSave" }; } // [WF] MAIN 0x1EBBC3; DD 0x1EE9BF
-    if (m.build.id === "dd") throw new Unported(0x1ee6f2, `dd: dispatcher state ${s} after 0x1EEE10 not compared`);
+    if (m.build.id === "dd" && s !== 5 && s !== 8) throw new Unported(0x1ee6f2, `dd: dispatcher state ${s} after 0x1EEE10`);
     if (s === 5) { // [WF] MAIN 0x1EBBCE..0x1EBBDF restart: new game, state 0, [ESP+8] = 0 -> no FLIC
-      newGame(m, ctx); // 0x1D78B0
+      newGame(m, ctx); // 0x1D78B0; [WF] DD 0x1EE9CD CALL 0x1D9AF0 (newgame.js newGameDD)
+      if (m.build.id === "dd") setU32(m, m.dg.d20cb94, 2); // [WF] DD 0x1EE9D2..0x1EE9DB; then [ESP+8] = [ESP+0xC] = 0, JMP 0x1EEA93 (0 == 0: no 0x1EEE10)
       state = 0;
       dispatcherTail(m, 0); // 0x1EBC1D: 0 == prev 0 -> no 0x1EBF20
       continue;
@@ -202,16 +204,35 @@ export function enterAfterPrologue(m, ctx, state, events = [], hooks = {}) {
   if (state === 10 || state === 6) throw new Unported(dd ? 0x1ee6ab : 0x1eb8a5, `state ${state} right after the prologue`);
   if (dd && state !== 0) throw new Unported(0x1ee6e2, `state ${state} right after the prologue (DD: only the main menu is ported)`);
   const s = dispatcherTop(m, state); // [WF] DD 0x1EE6BA..0x1EE6D6 (same tests, F10 [0x21AD54])
-  if (s === 6) { if (dd) throw new Unported(0x1eeae1, "F10 held: quit on DD"); return frontEndQuitTail(m, ctx, state); }
+  if (s === 6) return frontEndQuitTail(m, ctx, state, hooks); // [WF] DD 0x1EE6CE -> head 0x1EE6E2 -> case 6 0x1EEA74 -> tail -> 0x1EEAE1
   hooks.head?.(s); // [WF] MAIN 0x1EB8D7
   if (s === 0) return { screen: "mainMenu" };
   if (s === 8) { debriefStart(m, ctx, []); return { screen: "debrief" }; } // [WF] MAIN 0x1EBBE8
   throw new Unported(0x1eb8eb, `state ${s} after the prologue`);
 }
 // State 6 reached at the loop top: if the F10 test turned the state into 6
-// inside this iteration, the switch (case 6 = 0x1EBC16) and tail run first.
-function frontEndQuitTail(m, ctx, state) {
-  if (state !== 6) dispatcherTail(m, 6); // F10 path: 0x1EB8C7 -> 0x1EBC16 -> 0x1EBC38
+// inside this iteration (0x1EB8C7), the loop head 0x1EB8D7 (0x1EBE20, the
+// runtime's "mainMenuFrame" stop with EAX = 6), the switch (case 6 =
+// 0x1EBC16: 6 == prev 6, no 0x1EBF20) and the tail run first; a state 6
+// set by the screen itself leaves at 0x1EB8B8 directly.
+// [WF] DD: 0x1EE6CE, head 0x1EE6E2 CALL 0x1EED10, case 6 = 0x1EEA74 -> 0x1EEA93 (6 == prev 6) -> tail
+// 0x1EEAAE (no cursor for state 6) -> 0x1EE6BA -> 0x1EEAE1.
+function frontEndQuitTail(m, ctx, state, hooks = {}) {
+  if (state !== 6) { hooks.head?.(6); dispatcherTail(m, 6); } // F10 path: 0x1EB8C7 -> 0x1EB8D7 -> 0x1EBC16 -> 0x1EBC38
+  return { quit: frontEndExit(m, ctx) };
+}
+// F10 seen at the loop top 0x1EB8BE right after a screen's 0x1EBF20 entry and
+// tail (screens.js enterScreen / exit.js debriefEntry return { quit: true }
+// there, before the head): the rest of the F10 path. Returns { quit: AL }.
+export function quitFromTop(m, ctx, hooks = {}) {
+  gate(m, 0x1eb8d7); // [WF] build verdict (verdicts.js)
+  return frontEndQuitTail(m, ctx, -1, hooks);
+}
+// A screen returned 6 (0x1EBC12 -> 0x1EBC2A: 6, no 0x1EBF20; tail 0x1EBC38,
+// loop top 0x1EB8B3 -> 0x1EBC66). Returns { quit: AL }.
+export function quitAfterReturn(m, ctx) {
+  gate(m, 0x1eb8d7); // [WF] build verdict (verdicts.js)
+  dispatcherTail(m, 6); // [WF] MAIN 0x1EBC38..0x1EBC60 / DD 0x1EEAAE..0x1EEADB
   return { quit: frontEndExit(m, ctx) };
 }
 
@@ -221,9 +242,9 @@ function frontEndQuitTail(m, ctx, state) {
 // ({ state }; call enterState next), or through quit ({ state: 6, quit }).
 // Drawing (title into the background, items, hover row) is render.js
 // mainMenuFrame; it has no data effects.
-export function mainMenuIteration(m, ctx, events = []) {
+export function mainMenuIteration(m, ctx, events = [], hooks = {}) {
   gate(m, 0x1eb8d7); // [WF] build verdict (verdicts.js)
-  if (m.build.id === "dd") return mainMenuIterationDD(m, ctx, events);
+  if (m.build.id === "dd") return mainMenuIterationDD(m, ctx, events, hooks);
   applyEvents(m, ctx, events);
   let state = 0;
   if (m.u8(m.g.x214b6f) !== 0) { // [WF] MAIN 0x1EB9BC
@@ -252,7 +273,7 @@ export function mainMenuIteration(m, ctx, events = []) {
   if (state !== 0 && state !== 6) return { state };
   dispatcherTail(m, state); // [WF] MAIN 0x1EBC38..0x1EBC5B
   const s = dispatcherTop(m, state);
-  if (s === 6) return { state: 6, quit: frontEndQuitTail(m, ctx, state).quit };
+  if (s === 6) return { state: 6, quit: frontEndQuitTail(m, ctx, state, hooks).quit }; // F10: head 0x1EB8D7 with EAX = 6 (hooks.head)
   return null;
 }
 
@@ -261,7 +282,7 @@ export function mainMenuIteration(m, ctx, events = []) {
 // 0x7C < y < 0x148 and F1..F6 -> state 1..6, both WITHOUT the base 4 -> 5 / 5 -> 6
 // remap; state 4 first asks 0x1E0520 (multiplayer availability, not ported).
 // Exit FLIC "data/multiout.dat" (18 bytes with its NUL, DD 0x1EE83F..0x1EE84F).
-function mainMenuIterationDD(m, ctx, events) {
+function mainMenuIterationDD(m, ctx, events, hooks = {}) {
   applyEvents(m, ctx, events);
   // DD 0x1EE6FA..0x1EE7BF: title text 0x1EFA40 and the six row draws (hover row from [0x20CC12]): no region bytes
   let state = 0;
@@ -290,12 +311,12 @@ function mainMenuIterationDD(m, ctx, events) {
   // set at 0x1EE6B1) + 20i with 0x1EF4E0(dst, &local, i), as base 0x1EBB12..0x1EBB47.
   if (state === 3) for (let i = 0; i < 10; i++) slotName1EC570(m, ctx, m.g.x214b90 + 20 * i, i);
   // DD 0x1EEA74..0x1EEAA6: 4 -> 7 + net flag (unreached: 4 throws above); state != 10, != prev (0), != 6 -> 0x1EEE10(state)
-  if (state === 6) throw new Unported(0x1eeae1, "quit (state 6) on DD");
-  if (state === 5) throw new Unported(0x1ee9cd, "restart (state 5) on DD");
-  if (state !== 0) return { state };
+  // [WF] DD 0x1EEA93..0x1EEAA3: state 5 (restart) -> 0x1EEE10(5), case 5 0x1EE9CD next (enterState);
+  // state 6 (quit) skips the entry, tail without the cursor (0x1EEAC5), loop top 0x1EE6BF -> exit 0x1EEAE1.
+  if (state !== 0 && state !== 6) return { state };
   dispatcherTail(m, state); // [WF] DD 0x1EEAAE..0x1EEAD6
-  const s = dispatcherTop(m, state);
-  if (s === 6) throw new Unported(0x1ee6ce, "F10 held: state 6 (quit) on DD");
+  const s = dispatcherTop(m, state); // [WF] DD 0x1EE6BA..0x1EE6D6
+  if (s === 6) return { state: 6, quit: frontEndQuitTail(m, ctx, state, hooks).quit }; // F10: head 0x1EB8D7 with EAX = 6 (hooks.head)
   return null;
 }
 
@@ -304,7 +325,9 @@ function mainMenuIterationDD(m, ctx, events) {
 // not ported). The exit text and present are render.js logoutFrame.
 export function frontEndExit(m, ctx) {
   gate(m, 0x1eb8d7); // [WF] build verdict (verdicts.js): dispatcher loop, not the title prologue
-  if (m.build.id === "dd") throw new Unported(0x1eeae1, "dd: quit exit (state 6) not compared"); // DD exit 0x1EEAE1..0x1EED0C: only the team ACCEPT exit (screens.js teamAccept) is
+  // [WF] DD 0x1EEAE1..0x1EED0C: the same writes ([0x20C8E0] = 1, [0x20C8D8] = 0, LOGGING OUT text with
+  // 0x1EFEE0/0x1EFF30 and the present 0x1EEDB0 (the network-flag variant draws two texts), frees
+  // 0x1D0270(0x21821C) and, with [0x21DB5B], 0x1D0270(0x2183A8), [0x2219B5] := [0x21DB46], AL = the quit flag). // DD exit 0x1EEAE1..0x1EED0C: only the team ACCEPT exit (screens.js teamAccept) is
   setU32(m, m.g.x209094, 0); // [WF] MAIN 0x1EBC79
   setU32(m, m.g.x20909c, 1); // [WF] MAIN 0x1EBC83
   // [WF] MAIN 0x1EBC88..0x1EBDD8 text (LOGGING OUT for state 6) + 0x1EBEC0 present
@@ -496,11 +519,13 @@ function reader(bytes) { let pos = 0; return (m, dst, n) => { const k = Math.max
 // 0x1EC570(dst, slot): slot name for the list.
 // DD 0x1EF4E0(dst, flag, slot): the same, plus a 4-byte read after the name into *flag (a
 // stack local of the caller: dispatcher 0x1EE921 / load-save 0x1DD7B5, dead stack below the
-// compared region) and *flag := 2 for an empty slot (0x1EF564..0x1EF568); not modelled.
+// compared region) and *flag := 2 for an empty slot (0x1EF564..0x1EF568): ddsave.js returns it.
+// Providers get the file path as a second argument (DD: c:/synd/save2/NN.gam).
 export function slotName1EC570(m, ctx, dst, slot) {
-  m.setU8(dst, 0); // [WF] MAIN 0x1EC58D; DD 0x1EF4FE
-  const f = saves(ctx).read(slot); // [WF] MAIN 0x1EC590..0x1EC5AC open mode 0x202 (failure: <= 0); DD 0x1EF501..0x1EF51F
-  if (f && m.build.id === "dd") throw new Unported(0x1ef521, "dd: save-file name read (DD save layout not compared)");
+  if (m.build.id === "dd") // [WF] DD 0x1EF4E0 (ddsave.js)
+    return slotName1EF4E0(m, { read: (sl, p) => saves(ctx).read(sl, p), fail: (sl) => openFailed(m, ctx, sl), reader }, dst, slot, (d) => strcpy(m, d, strOf(m, m.g.x208750)));
+  m.setU8(dst, 0); // [WF] MAIN 0x1EC58D
+  const f = saves(ctx).read(slot, savePath(slot)); // [WF] MAIN 0x1EC590..0x1EC5AC open mode 0x202 (failure: <= 0)
   if (f) reader(f)(m, dst, 0x14); // [WF] MAIN 0x1EC5B0..0x1EC5C2
   else openFailed(m, ctx, slot); // [WF] MAIN 0x1EC5A2 open -> -1
   if (m.u8(dst) === 0) strcpy(m, dst, strOf(m, m.g.x208750)); // [WF] MAIN 0x1EC5C5..0x1EC5DB "EMPTY"
@@ -508,8 +533,8 @@ export function slotName1EC570(m, ctx, dst, slot) {
 }
 // 0x1EC380(slot): load. The name goes to 0x2124CC first and is overwritten.
 export function load1EC380(m, ctx, slot) {
-  if (m.build.id === "dd") throw new Unported(0x1ef270, "dd: load 0x1EF270 not compared"); // [WF] DD 0x1DDB06
-  const f = saves(ctx).read(slot); // [WF] MAIN 0x1EC398..0x1EC3B6
+  if (m.build.id === "dd") return load1EF270(m, { read: (sl, p) => saves(ctx).read(sl, p), fail: (sl) => openFailed(m, ctx, sl), reader }, slot); // [WF] DD 0x1DDB06 CALL 0x1EF270 (ddsave.js)
+  const f = saves(ctx).read(slot, savePath(slot)); // [WF] MAIN 0x1EC398..0x1EC3B6
   if (!f) { openFailed(m, ctx, slot); return false; } // [WF] MAIN 0x1EC3AA open -> -1, 0x1EC3B6 JLE
   const rd = reader(f);
   // BUILD: stride
@@ -519,7 +544,7 @@ export function load1EC380(m, ctx, slot) {
 }
 // 0x1EC450(name, slot): save. Takes 10 % off the money above 30000 first.
 export function save1EC450(m, ctx, name, slot) {
-  if (m.build.id === "dd") throw new Unported(0x1ef390, "dd: save 0x1EF390 not compared"); // [WF] DD 0x1DDB3C
+  if (m.build.id === "dd") return save1EF390(m, { write: (sl, b, p) => saves(ctx).write(sl, b, p) }, name, slot); // [WF] DD 0x1DDB3C CALL 0x1EF390 (ddsave.js)
   const r = recOf(m); // [WF] MAIN 0x1EC456..0x1EC474
   const money = u32(m, r);
   if (money > 0x7530) setU32(m, r, money - Math.trunc((Math.imul(money, 10) >>> 0) / 100)); // [WF] MAIN 0x1EC47E..0x1EC49A (32-bit wrap, unsigned DIV)
@@ -528,7 +553,7 @@ export function save1EC450(m, ctx, name, slot) {
   const put = (a, n) => { for (let i = 0; i < n; i++) out[o++] = m.u8(a + i); };
   put(name, 0x14); // [WF] MAIN 0x1EC4D8..0x1EC4E0
   for (const [a, n] of saveRanges(m.g)) put(a, n); // [WF] MAIN 0x1EC4E8..0x1EC54F
-  return saves(ctx).write(slot, out); // [WF] MAIN 0x1EC4B4..0x1EC4D2 open 0x222 (creat 0x1C0, binary), write 0x1CF1B0
+  return saves(ctx).write(slot, out, savePath(slot)); // [WF] MAIN 0x1EC4B4..0x1EC4D2 open 0x222 (creat 0x1C0, binary), write 0x1CF1B0
 }
 // Providers. memorySaves: Map slot -> bytes. storageSaves: any {getItem,setItem}
 // (browser localStorage / an IndexedDB-backed shim), base64 of the exact bytes.
@@ -553,8 +578,8 @@ function unb64(s) {
 }
 export function storageSaves(storage, prefix = "synd-save/") {
   return {
-    read: (slot) => { const v = storage.getItem(prefix + savePath(slot)); return v === null || v === undefined ? null : unb64(v); },
-    write: (slot, bytes) => { storage.setItem(prefix + savePath(slot), b64(bytes)); return true; },
+    read: (slot, path) => { const v = storage.getItem(prefix + (path ?? savePath(slot))); return v === null || v === undefined ? null : unb64(v); },
+    write: (slot, bytes, path) => { storage.setItem(prefix + (path ?? savePath(slot)), b64(bytes)); return true; }, // path: the build's file name (DD c:/synd/save2/NN.gam, ddsave.js)
   };
 }
 
@@ -791,7 +816,8 @@ export function debriefStart(m, ctx, events = []) {
       const e = Math.imul(t - 1, 0x1f5); // [WF] MAIN 0x1CD12D..0x1CD136
       if (m.i16(m.g.x20bc35 + e) !== -1 && m.u16(m.g.x20bc35 + e) !== 0) continue; // [WF] MAIN 0x1CD13C..0x1CD150
       if (i32(m, m.g.x20bc25 + e) >= 0) continue; // [WF] MAIN 0x1CD1BB..0x1CD1C3
-      if (m.build.id === "dd") throw new Unported(0x1ce848, "dd: recovered weapon submitted to research (DD 0x1CE848..0x1CECF4 not compared)");
+      // [WF] DD 0x1CE848..0x1CECF4: the same writes as base modulo addresses/stride (graph 0x20CE1D/0x20F487 = g,
+      // commit DD 0x1ECFC0 = base 0x1EA1C0, no access to the DD-only backup blocks; ddsave.js submitRecovered)
       submit(m, e, t - 1); // [WF] MAIN 0x1CD1C9..0x1CD620
       L.submitted = true; // [WF] MAIN 0x1CD1EC
       const a = s() + 4 * k; // [WF] MAIN 0x1CD625..0x1CD681 remove the weapon, revisit this slot index

@@ -15,6 +15,7 @@ const PED_SIZE = 0x5c; // [WF] MAIN 0x1E28AF
 // THING = g.x22013e // [WF] MAIN 0x1E389A: thing handle base
 // Player record stride: m.build.player.stride (base 1047, [WF] MAIN 0x1E2880..0x1E289E: ((p*33)*4 - p)*8 - p; DD 0x42D).
 const END = -0x63; // [WF] MAIN 0x1E27E0: table terminator word -99
+import { view1D2330 } from "./view.js";
 
 const s8 = (v) => (v << 24) >> 24;
 const s16 = (v) => (v << 16) >> 16;
@@ -493,7 +494,13 @@ function f1E1640(m, ctx, rec) {
       f1E2D50(m); // [WF] MAIN 0x1E197F
       m.setU8(rec + m.build.order.code, 6); // [WF] MAIN 0x1E198A
       m.setU16(rec + m.build.order.x, (m.u16(m.g.x212154) - 1) & 0xffff); // [WF] MAIN 0x1E1984..0x1E1996
-      if (m.u16(m.g.x212144)) unported(0x1e19c8, "0x1D2330 view jump to the selected agent");
+      if (m.u16(m.g.x212144)) {
+        // [WF] MAIN 0x1E199E..0x1E19C8 (DD 0x1E4800..0x1E482A): view on the agent (ESI), (c - off - z) SAR 7, low word signed
+        const z = m.i16(ped + 8);
+        const y = s16((m.i16(ped + 6) - 0x200 - z) >> 7); // [WF] MAIN 0x1E199E..0x1E19B1
+        const x = s16((m.i16(ped + 4) - 0xa00 - z) >> 7); // [WF] MAIN 0x1E19B5..0x1E19C4
+        view1D2330(m, ctx, x, y); // [WF] MAIN 0x1E19C8 CALL 0x1D2330; DD 0x1E482A CALL 0x1D3B20
+      }
       m.setU8(m.g.x214b6f, 0); // [WF] MAIN 0x1E19D2
       m.setU8(m.g.x214b6e, 0); // [WF] MAIN 0x1E19DD
       m.setU16(m.g.x212146, 0); // [WF] MAIN 0x1E19E9
@@ -626,7 +633,17 @@ function commandInView(m, ctx, rec, ped) {
     m.setU16(m.g.x212146, 0); // [WF] MAIN 0x1E1F07
     return true;
   }
-  if (m.u8(m.g.x214b69) && m.u8(m.g.x214b6e)) unported(0x1e1f61, "0x1D2330 view jump from the scanner");
+  if (m.u8(m.g.x214b69) && m.u8(m.g.x214b6e)) {
+    // [WF] MAIN 0x1E1F17..0x1E1F86 (DD 0x1E4D6F..0x1E4DDE): right click on the scanner moves the view
+    // to the scanner target (MOVZX words 0x214B50/0x214B4E/0x214B4C).
+    const z = m.u16(m.g.x214b4c);
+    const y = s16((m.u16(m.g.x214b4e) - 0x200 - z) >> 7); // [WF] MAIN 0x1E1F29..0x1E1F45
+    const x = s16((m.u16(m.g.x214b50) - 0xa00 - z) >> 7); // [WF] MAIN 0x1E1F49..0x1E1F5D
+    view1D2330(m, ctx, x, y); // [WF] MAIN 0x1E1F61 CALL 0x1D2330; DD 0x1E4DBB CALL 0x1D3B20
+    m.setU8(m.g.x214b6e, 0); // [WF] MAIN 0x1E1F69..0x1E1F6B; DD 0x1E4DC3
+    m.setU16(m.g.x212144, 0); // [WF] MAIN 0x1E1F71..0x1E1F73; DD 0x1E4DCB
+    return true; // [WF] MAIN 0x1E1F7A..0x1E1F86 (0x1E1640 returns 0)
+  }
   // [WF] MAIN 0x1E1F87..0x1E1FC5: fire (right button) with a weapon
   if (m.u8(m.g.x214b70) && m.u16(m.g.x2093c0) >= 0x80 && m.u16(ped + 0x44)) {
     const cls = f1EE0D0(m, ped) & 0xffff; // [WF] MAIN 0x1E1FAF

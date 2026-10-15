@@ -4,8 +4,8 @@ import { run1E0310 } from "./passhead.js";
 // ([WF]). Objective records: 8 x 14 bytes at 0x233E6A (level block):
 //   +0 dword done flag, +4 word kind (switch 0x1C4580, 17 entries),
 //   +6 word thing link (record - 0x22013E), +8/+0xA words x/y (kind 16).
-// Unported branches throw (calls 0x1C44F0 / 0x1C4540, kind 16, the
-// 0x2122CD sound wait and the [0x214B2C] & 6 end-of-mission branch).
+// Unported branches throw: the network paths, and the pause / won-lost key
+// spins when no key input is supplied (environment input, ctx.isrWait).
 import { dist1CB540 } from "./peds.js";
 
 // THING = g.x22013e
@@ -21,6 +21,7 @@ class Unported extends Error {
 }
 const u32 = (m, a) => m.view.getUint32(m.offset(a, 4), true);
 const s16 = (v) => (v << 16) >> 16;
+const s8 = (v) => (v << 24) >> 24;
 const setU32 = (m, a, v) => m.view.setUint32(m.offset(a, 4), v >>> 0, true);
 
 // First agent / end of the agent range of player [0x214B46]
@@ -37,8 +38,9 @@ const inAgents = (m, a) => {
 };
 
 export function run1C4610(m, ctx) {
-  // [WF] MAIN 0x1C461B..0x1C4675: sound wait loop on [0x2122CD]
-  if (m.u8(m.g.x2122cd) !== 0) throw new Unported(0x1c4624, "0x1C4610 [0x2122CD] != 0 (0x1EF9C0 / 0x1EC8C0 wait)");
+  // [WF] MAIN 0x1C461B..0x1C4675 / DD 0x1C5EA7..0x1C5F0E: pause on the P key ([0x2122CD], scancode 0x19).
+  // DD skips it while the network flag [0x214B75] is set (DD 0x1C5EB4..0x1C5EBB).
+  if (m.u8(m.g.x2122cd) !== 0 && !(m.build.id === "dd" && m.u8(m.g.x214b75) !== 0)) pause1C4624(m, ctx);
   // DD 0x1C5EA0: the single-player path (0x1C6078..) matches this one but for strides and register
   // allocation ([WF] static diff); the [0x214B75] path 0x1C5F2E..0x1C6077 is new and not ported.
   if (m.build.id === "dd" && m.u8(m.g.x214b75) !== 0) throw new Unported(0x1c5f2e, "DD objective check with [0x214B75] set (DD address)");
@@ -179,6 +181,32 @@ export function run1C4610(m, ctx) {
   for (let k = 0; k < 8; k++) if (u32(m, m.g.x233e6a + 14 * k) !== 1) open = 1;
   if (open && (m.u8(m.g.x2122e2) === 0 || m.u8(m.g.x214b78) === 0)) return; // [WF] MAIN 0x1C4DA3..0x1C4DBB -> 0x1C4E3F
   return win1C4540(m, ctx); // [STATIC] MAIN 0x1C4DC1 -> 0x1C4540 (objectives complete)
+}
+
+// 0x1C4624..0x1C4675: pause. 0x1EF9C0 / 0x1EC8C0 pause the music sequence and the digital
+// samples through the AIL driver: no data-region writes ([WF] MAIN 0x1EF9C0..0x1EF9F8 and
+// 0x1EC8C0..0x1EC8E3 test [0x214B79]/[0x214B7D]/[0x20FC1C] and [0x214B7A]/[0x2093AF], then call
+// the driver thunks 0x1F04AB / 0x1F0401); 0x1EFA00 / 0x1EC8F0 resume them (0x1F04B5 / 0x1F040B).
+// In between the loop spins on the ISR's key byte: P released (EBX 1 -> 2), pressed again
+// (2 -> 3), released (3: leave). The ISR stores arriving during the spin come from
+// ctx.isrWait() (one event per call, false when the host has none: the spin cannot end
+// without input, as 0x1C4E28). DD 0x1C5EBD..0x1C5F0E: the same with 0x1F29A0 / 0x1EF870 /
+// 0x1F29E0 / 0x1EF8A0 (same gates through g).
+function pause1C4624(m, ctx) {
+  const ail = ctx?.ail ?? {};
+  const music = () => m.u8(m.g.x214b79) !== 0 && m.u8(m.g.x214b7d) !== 0 && s8(m.u8(m.g.x20fc1c)) >= 0; // [WF] MAIN 0x1EF9C1..0x1EF9DB
+  const samples = () => m.u8(m.g.x214b7a) !== 0 && m.u8(m.g.x2093af) !== 0; // [WF] MAIN 0x1EC8C1..0x1EC8D1
+  if (music()) ail.pauseSequence?.(s8(m.u8(m.g.x20fc1c))); // [WF] MAIN 0x1C4624 -> 0x1EF9C0
+  if (samples()) ail.pauseSamples?.(); // [WF] MAIN 0x1C4629 -> 0x1EC8C0
+  let ebx = 1; // [WF] MAIN 0x1C462E
+  for (;;) { // [WF] MAIN 0x1C4645..0x1C466E (AL = 0)
+    if (m.u8(m.g.x2122cd) === 0 && ebx === 1) ebx = 2; // [WF] MAIN 0x1C4645..0x1C4652
+    if (m.u8(m.g.x2122cd) !== 0 && ebx === 2) ebx = 3; // [WF] MAIN 0x1C4654..0x1C4661
+    if (m.u8(m.g.x2122cd) === 0 && ebx === 3) break; // [WF] MAIN 0x1C4663..0x1C466E
+    if (!ctx?.isrWait?.()) throw new Unported(0x1c4624, "0x1C4610 pause: spins until P is released, pressed and released; no key event supplied");
+  }
+  if (music()) ail.resumeSequence?.(s8(m.u8(m.g.x20fc1c))); // [WF] MAIN 0x1C4670 -> 0x1EFA00
+  if (samples()) ail.resumeSamples?.(); // [WF] MAIN 0x1C4675 -> 0x1EC8F0
 }
 
 // ---------------------------------------------------------------- drafts/ai2

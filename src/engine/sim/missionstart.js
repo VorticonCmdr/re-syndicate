@@ -37,6 +37,7 @@ import { mouseEvent } from "./input.js";
 import { freeObject, placeObject } from "./objects.js";
 import { dist1CB540 } from "./peds.js";
 import { unpack1F0AD4 } from "./rncstate.js";
+import { random } from "./rng.js";
 
 // THING = g.x22013e
 const PED_SIZE = 0x5c; // PEDS = g.x220140
@@ -256,8 +257,13 @@ function run1C9690(m, ctx, p) {
         if (c && m.u16(m.g.x20bc35 + 0x1f5 * bl) === 0x960 && bh < c) { cl = bl; bh = c; } // [WF] MAIN 0x1C9807..0x1C9822 (JNC unsigned)
       }
       wt = m.u8(m.g.x207ef1 + 2 * cl); // [WF] MAIN 0x1C985C (MOVZX)
-    } else if (ch === 7 && m.build.id === "dd") throw new Unported(0x1cb094, "DD random weapon type (0x1C6750(7), table 0x1CAEB0)"); // [WF] DD 0x1CB08B..0x1CB0A9
-    else wt = ch; // [WF] MAIN 0x1C9886..0x1C988A; DD 0x1CB133..0x1CB14A
+    } else if (ch === 7 && m.build.id === "dd") {
+      // [WF] DD 0x1CB08B..0x1CB0FC: PUSH 7; CALL 0x1C6750 (= base 0x1C4E50, the level-block RNG word,
+      // DD [0x2219B8] = level +0); AX <= 6 always (remainder mod 7), so the JA 0x1CB0FC (type word
+      // left as it was) is not reachable; table 0x1CAEB0 cases 0x1CB0B1..0x1CB0F3 store 3..9.
+      wt = random(m.level, 7) + 3; // [WF] DD 0x1CB094..0x1CB0F3
+      // [WF] DD 0x1CB0FC..0x1CB129: the ammo word is read back from the type word just stored
+    } else wt = ch; // [WF] MAIN 0x1C9886..0x1C988A; DD 0x1CB133..0x1CB14A
     m.setU16(a + 0x127, wt); // [WF] MAIN 0x1C986C / 0x1C988A (0x2125F3)
     m.setU16(a + 0x125, m.u16(m.g.x20e76a + 2 * wt)); // [WF] MAIN 0x1C9874..0x1C987C / 0x1C9895..0x1C989D (0x2125F1)
     let cl = 1; // [WF] MAIN 0x1C98AA

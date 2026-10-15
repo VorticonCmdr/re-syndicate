@@ -636,7 +636,10 @@ export const base = Object.freeze({
     get d20cb94() { throw new Error("DD-only global d20cb94 read in build base"); },
     get d20cba8() { throw new Error("DD-only global d20cba8 read in build base"); },
     get d20cbaa() { throw new Error("DD-only global d20cbaa read in build base"); },
+    get d211d90() { throw new Error("DD-only global d211d90 read in build base"); },
+    get d211f7c() { throw new Error("DD-only global d211f7c read in build base"); },
     get d211f84() { throw new Error("DD-only global d211f84 read in build base"); },
+    get d2143f0() { throw new Error("DD-only global d2143f0 read in build base"); },
     get d214401() { throw new Error("DD-only global d214401 read in build base"); },
     get d217c12() { throw new Error("DD-only global d217c12 read in build base"); },
     get d217cee() { throw new Error("DD-only global d217cee read in build base"); },
@@ -1310,7 +1313,10 @@ export const dd = Object.freeze({
     d20cb94: 0x20cb94, // [WF] DD-only dword: tested == 1 at the DD world-map entry 0x1DE6D9..0x1DE6EB (then record/table copies 0x206B89 x4 and [0x20CB94] := 0 at 0x1DE74B); cleared by DD new game 0x1D9AF0 at 0x1D9B29, set to 2 by the DD dispatcher restart case 0x1EE9CD (drafts/revolt/FRONTEND.md); no base counterpart (base map entry 0x1DBE30 has no such test)
     d20cba8: 0x20cba8, // [WF] DD-only word: panel message countdown (DD 0x1E40F4 tests, 0x1E418D decrements; set by DD order code 8 at 0x1DC53D / 0x1DC581; zeroed at 0x1DB47C)
     d20cbaa: 0x20cbaa, // [WF] DD-only word: panel message kind (DD 0x1E4104 reads 1/2; zeroed at 0x1DB482; DD pass head 0x1E3712 tests == 1 before recording the player's money in the order slot)
+    d211d90: 0x211d90, // [WF] DD-only backup block swapped with the live one by 0x206B89 (byte-swap, n&3==1 swaps n-1 bytes) at the DD world-map entry 0x1DE6ED..0x1DE748 when [0x20CB94] == 1, and read/written by DD save/load 0x1EF270/0x1EF390 (pushes at 0x1EF330..0x1EF356 / 0x1EF485..0x1EF4AB); research state backup of g.x2095c4 (0x1E9 bytes, swap at 0x1DE732..0x1DE743)
+    d211f7c: 0x211f7c, // [WF] DD-only backup block swapped with the live one by 0x206B89 (byte-swap, n&3==1 swaps n-1 bytes) at the DD world-map entry 0x1DE6ED..0x1DE748 when [0x20CB94] == 1, and read/written by DD save/load 0x1EF270/0x1EF390 (pushes at 0x1EF330..0x1EF356 / 0x1EF485..0x1EF4AB); mods table backup of g.x2097b0 (0x2286 bytes, swap at 0x1DE71B..0x1DE72A; d211f84 = this + 8)
     d211f84: 0x211f84, // [WF] DD-only table: second copy of the weapon research records (stride 0x1EB, 18 records; DD new game 0x1D9F09 / 0x1D9F4D, filled from 0x217CA2 = g.x20f4a4 while the primary table g.x2097b8 = 0x20D008 is filled from 0x217CEE); base new game 0x1D78B0 has one table only
+    d2143f0: 0x2143f0, // [WF] DD-only backup block swapped with the live one by 0x206B89 (byte-swap, n&3==1 swaps n-1 bytes) at the DD world-map entry 0x1DE6ED..0x1DE748 when [0x20CB94] == 1, and read/written by DD save/load 0x1EF270/0x1EF390 (pushes at 0x1EF330..0x1EF356 / 0x1EF485..0x1EF4AB); weapon table backup of g.x20bc24 (0x2724 bytes, swap at 0x1DE704..0x1DE713; d214401 = this + 0x11)
     d214401: 0x214401, // [WF] DD-only table: +0x11 word of the second copy of the mod records (record base 0x2143F0, stride 0x1F5, 20 records; DD new game 0x1D9FAA, +1 dword 0x2143F1 at 0x1DA062, +0x13 progress 0x214403 at 0x1DA000, +0x1F4 0x2145E4 at 0x1DA02A); base new game has one table only
     d217c12: 0x217c12, // [WF] DD-only constant table: 50 country flag bytes; DD 0x1D9A80 (called at the end of DD new game, 0x1DA1F7) gives every flagged country the owner byte [g.x214b46] (0x1D9A95..0x1D9AAF); no base counterpart call in base new game 0x1D78B0
     d217cee: 0x217cee, // [WF] DD-only constant table: initial research costs for the primary weapon (18 words) and mod (20 words at +0x24) records, read by DD new game 0x1D9EBE/0x1D9EEF and 0x1D9F91 ([0x217CEE + 0x24 + 2i]); the table at 0x217CA2 (g.x20f4a4, base 0x20F4A4) feeds the DD-only second copy

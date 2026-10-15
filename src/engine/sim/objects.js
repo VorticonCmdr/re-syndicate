@@ -156,6 +156,14 @@ export function spawnEffect(level, x, y, z, a4, a5, a6, a7, a8) {
   return e;
 }
 
+// DD 0x1F18F0: the same spawn, plus +0x16 = the DD-only word [0x21EE20] when the alloc succeeded
+// ([WF] DD 0x1F1937..0x1F193D). tag() reads that word.
+export function spawnEffectTagged(level, tag, x, y, z, a4, a5, a6, a7, a8) {
+  const e = spawnEffect(level, x, y, z, a4, a5, a6, a7, a8);
+  if (e) level.setU16(e + 0x16, tag() & 0xffff); // [WF] DD 0x1F1937..0x1F193D
+  return e;
+}
+
 // MAIN 0x1E4090(ped, n): aim error from ped bytes +0x50/+0x51 (signed IDIV, truncates).
 export function aimError(level, ped, n) {
   const lo = level.u8(ped + 0x50); // [WF] MAIN 0x1E40A0

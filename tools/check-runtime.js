@@ -434,7 +434,7 @@ async function run(label, dir, { startSeq = null, start = null, drop = null, sto
   const game = new Game({ ...data, env: rec.env, input: rec.input, onSync, start: startOpt });
   let end = null;
   for (;;) {
-    try { game.step(); } catch (e) {
+    try { if (game.step()?.quit) { end = "QUIT the front end returned quit (0x1C4221 AL = 1; main shutdown not modelled)"; break; } } catch (e) {
       if (e instanceof EndOfInput) end = e.message;
       else end = (asUnported(e) ? "UNPORTED " : "STOPPED ") + e.message;
       break;
@@ -450,8 +450,8 @@ async function run(label, dir, { startSeq = null, start = null, drop = null, sto
   for (const a of adhoc) console.log(`   unlabelled dump (informational) ${a}`);
   if (firstDev) console.log(`   first deviation: ${firstDev}`);
   // A recording that ends with the quit (menu8: MAIN exited to DOS after 0x1C4221) ends the run at
-  // the unported shutdown 0x1C4223 with every stop reached; any other end must be the end of the recorded input.
-  const quitEnd = rec.stops.at(-1)?.name === "frontendExit" && /^UNPORTED unported path at MAIN 0x1C4223/.test(end ?? "");
+  // the runtime's quit phase with every stop reached; any other end must be the end of the recorded input.
+  const quitEnd = rec.stops.at(-1)?.name === "frontendExit" && /^QUIT /.test(end ?? "");
   return { exact, differing, firstDev, end, passes: game.passes, flow, ok: !differing && !flow && complete && !game.unusedStatuses && (quitEnd || /end of recorded input \(/.test(end ?? "")) };
 }
 

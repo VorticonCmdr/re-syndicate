@@ -43,7 +43,7 @@ const win = args.includes("--win");
 const abort = args.includes("--abort") || win;
 const tour = args.includes("--tour");
 const recover = args.includes("--recover"); // browser mode: roll back an iteration that hits an unported path
-const quitTry = args.includes("--quit"); // tour: F5 (QUIT) on the main menu first; with --recover it must be rolled back
+const quitTry = args.includes("--quit"); // tour: F5 (QUIT) on the main menu first; the run ends in phase "quit"
 
 // --tour input: like ScriptedInput, but an action fires only once the queue of
 // the previous one is drained and `after` segments passed in its phase/screen
@@ -73,7 +73,7 @@ const u32m = (m, a) => m.view.getUint32(m.offset(a, 4), true);
 const TOUR = [
   { label: "title click", phase: "title", after: 3, events: click(320, 100) },
   { label: "main menu hover BEGIN MISSION", phase: "mainMenu", after: 3, events: [move(300, 0xae)], shot: true },
-  ...(quitTry ? [{ label: "F5 QUIT (unported: heapGlobals 0x1F1441 / 0x1C4223)", phase: "mainMenu", after: 1, events: tap(0x3f) }] : []),
+  ...(quitTry ? [{ label: "F5 QUIT (ends the run in phase quit)", phase: "mainMenu", after: 1, events: tap(0x3f) }] : []),
   { label: "F4 RESTART", phase: "mainMenu", after: 1, events: tap(0x3e) },
   { label: "F1 CONFIGURE", phase: "mainMenu", after: 3, events: tap(0x3b) },
   { label: "configure: COMPANY NAME", phase: "configure", after: 3, events: click(400, 0x62) },
@@ -159,7 +159,7 @@ const shot = async (tag) => {
 };
 for (; steps < 20000; steps++) {
   let r;
-  try { r = game.step(); } catch (e) { end = (asUnported(e) ? "UNPORTED: " : "ERROR: ") + e.message + (asUnported(e) ? "" : `\n${e.stack}`); break; }
+  try { r = game.step(); if (r?.quit) { end = "quit (phase quit)"; break; } } catch (e) { end = (asUnported(e) ? "UNPORTED: " : "ERROR: ") + e.message + (asUnported(e) ? "" : `\n${e.stack}`); break; }
   if (r.ticks72 !== undefined) waits.ticks72++; else if (r.hundredths !== undefined) waits.hundredths++; else waits.free++;
   const where = `${game.phase}${game.screen ? "/" + game.screen : ""}${game.phase === "enter" ? "(" + game.state + ")" : ""}`;
   if (where !== last) { seen.push(where); last = where; needShot = where; }

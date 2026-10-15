@@ -16,7 +16,7 @@
 import { random as levelRandom } from "./rng.js";
 import {
   WEAPONS, WEAPON_END, WEAPON_SIZE, PED_SIZE, WIND_DX, WIND_DY,
-  toOffset, toHandle, getI16, moveObject, advanceFrame, spawnEffect, allocEffect,
+  toOffset, toHandle, getI16, moveObject, advanceFrame, spawnEffect, spawnEffectTagged, allocEffect,
   freeObject, aimError, consumeHits, playSound,
 } from "./objects.js";
 import { Unported } from "./tail/mem.js";
@@ -89,11 +89,9 @@ export function updateWeapons(level, ctx) {
     }
     const type = level.u8(w + 0x19); // [WF] MAIN 0x1EEA4D
     // 0x1EE8E0 (DD 0x1F18F0): DD also tags the new effect with [0x21EE20] at +0x16.
-    const spawn = (...a) => {
-      const e = spawnEffect(level, ...a);
-      if (dd && e) level.setU16(e + 0x16, ctx.outside.dd21ee20); // [WF] DD 0x1F1937..0x1F193D
-      return e;
-    };
+    const spawn = (...a) => dd
+      ? spawnEffectTagged(level, () => ctx.outside.dd21ee20, ...a) // [WF] DD 0x1F18F0 (tag at 0x1F1937..0x1F193D)
+      : spawnEffect(level, ...a);
     const x = getI16(level, w + 4), y = getI16(level, w + 6);
     const zUp = () => i16(level.u16(w + 8) + 0x80); // [WF] MAIN 0x1EEB4F..0x1EEB58 ADD 0x80, CWDE
     const idle = () => {

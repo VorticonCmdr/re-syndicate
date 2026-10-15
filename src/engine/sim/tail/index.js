@@ -46,7 +46,15 @@ export function tailContext(exe, fra, sta) {
 // extra: { map, col } for the bullet probes (0x1C6180 uses [0x209388] and
 // [0x214AF0]); data: MAIN data object at original addresses (Machine).
 export function worldTail(machine, tail, extra = {}) {
-  const ctx = {
+  const ctx = tailCtx(machine, tail, extra);
+  const m = new Mem(machine.level);
+  updateEffects(m, ctx); // 0x1D2BB0
+  updateObjects(m, ctx); // 0x1DF970
+  updateVehicles(m, ctx); // 0x1ED8C0
+}
+// The context the world-tail drafts run with (also used by tests/effects.test.js).
+export function tailCtx(machine, tail, extra = {}) {
+  return {
     ...tail,
     ...extra,
     data: {
@@ -65,8 +73,4 @@ export function worldTail(machine, tail, extra = {}) {
     vehiclesEnd: machine.view.getUint32(machine.offset(machine.g.x214b0c, 4), true), // [WF] loop end [0x214B0C]
     globals: machineGlobals(machine),
   };
-  const m = new Mem(machine.level);
-  updateEffects(m, ctx); // 0x1D2BB0
-  updateObjects(m, ctx); // 0x1DF970
-  updateVehicles(m, ctx); // 0x1ED8C0
 }
