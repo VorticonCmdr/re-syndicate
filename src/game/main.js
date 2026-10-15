@@ -19,6 +19,7 @@ import { buildOf } from "../engine/builds.js";
 import { Game, loadGameData } from "./runtime.js";
 import { DefaultEnv, QueueInput } from "./providers.js";
 import { indexedDbSaves } from "./saves.js";
+import { ddSavePath } from "../engine/frontend/ddsave.js";
 import { loadSoundBank, DigitalDriver } from "./audio/sound.js";
 import { WebAudioVoice } from "./audio/webaudio.js";
 import { MusicDriver, WorkerMusicPlayer, xmiSequences } from "./audio/music.js";
@@ -57,7 +58,7 @@ async function start(useLocal) {
   const audio = $("sound").checked ? await makeAudio(disc, root).catch((e) => { console.warn(e); return null; }) : null;
   input = new QueueInput();
   if (timer) clearTimeout(timer);
-  const saves = await indexedDbSaves(); // load/save screen: c:/synd/save/NN.gam kept in IndexedDB
+  const saves = await indexedDbSaves({ pathOf: build.id === "dd" ? ddSavePath : undefined }); // load/save screen: c:/synd/save/NN.gam kept in IndexedDB
   game = new Game({ ...data, env: new DefaultEnv(), input, audio, saves, render: true, recover: true });
   clock.pacer = clock.dos = performance.now();
   canvas.focus();
@@ -113,6 +114,7 @@ function tick() {
     return;
   }
   draw();
+  if (game.phase === "quit") return status("The game has quit to DOS (QUIT / F10). Press Start to play again.");
   const u = game.unported.at(-1);
   status(`${game.phase}${game.screen ? " / " + game.screen : ""} · mission passes ${game.passes}` +
     (u ? ` · ignored input at an unported path: ${u.error.message}` : "") + (game.renderError ? ` · render: ${game.renderError}` : ""));
