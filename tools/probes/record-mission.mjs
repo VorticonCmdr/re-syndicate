@@ -48,6 +48,10 @@ await click(70, 360); // team ACCEPT
 execFileSync("node", ["tools/oracle-trace.js", String(passes), out, "--build", buildId, ...rootArgs, ...inputArgs], { stdio: ["ignore", "ignore", "inherit"] });
 await fetch(api + "/debug/breakpoints", { method: "DELETE" });
 await post("/debug/continue", {});
+// An input schedule/module may end with a button still down (aimed fire held across passes); the
+// debrief entry waits for every button to be up (0x1CD03E), so release both first.
+await post("/input/sequence", { events: [{ type: "mouse_button", button: "right", pressed: false }, { type: "mouse_button", button: "left", pressed: false, delay_ms: 100 }] });
+await waitFrames(20);
 await key("KBD_esc");
 await waitFrames(1500);
 await click(60, 360); // debrief ACCEPT

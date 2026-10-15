@@ -15,10 +15,20 @@ export default function (pass, data, { base, build }) {
   if (rnd(5) === 0) { const k = rnd(8), x = 6 + (k & 3) * 30, y = 212 + (k >> 2) * 22;
     return [{ type: "mouse_move", x_abs: x, y_abs: y }, { type: "mouse_button", button: "left", pressed: true }, { type: "mouse_button", button: "left", pressed: false, delay_ms: 80 }]; }
   const vx = i16(g.view), vy = i16(g.view + 2), end = u32(g.end), c = [];
-  for (let a = g.peds + 8 * 0x5c; a < end; a += 0x5c) {
-    if (u8(a + 0x18) !== 1 || (u8(a + 0x0b) & 1)) continue;
+  const project = (a) => {
     const A = (i16(a + 4) >> 3) - (vx << 4), B = (i16(a + 6) >> 3) - (vy << 4);
-    const mx = 0x80 + A - B, my = ((A + B) >> 1) - (i16(a + 8) >> 4);
+    return [0x80 + A - B, ((A + B) >> 1) - (i16(a + 8) >> 4)];
+  };
+  if (rnd(2) === 0) { // map objects (records 0x2296A0..0x22DEA0, 0x24 bytes; +0x18 kind, +0x19 state): hits take the 0x1C77EC object table
+    for (let a = 0x2296a0; a < 0x22dea0; a += 0x24) {
+      if (u8(a + 0x18) === 0) continue;
+      const [mx, my] = project(a);
+      if (mx >= 0x90 && mx < 0x270 && my >= 16 && my < 0x180) c.push([mx, my]);
+    }
+  }
+  if (!c.length) for (let a = g.peds + 8 * 0x5c; a < end; a += 0x5c) {
+    if (u8(a + 0x18) !== 1 || (u8(a + 0x0b) & 1)) continue;
+    const [mx, my] = project(a);
     if (mx >= 0x90 && mx < 0x270 && my >= 16 && my < 0x180) c.push([mx, my]);
   }
   if (!c.length) return null;
