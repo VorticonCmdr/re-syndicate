@@ -516,7 +516,53 @@ function run1CAAE0(m, ctx, ebx, esi, j, p, ord) {
   if (m.u8(a) !== 0) m.setU8(a + 1, 0); // [WF] MAIN 0x1CADB5..0x1CADC0
   return 1; // [WF] MAIN 0x1CADC6
 }
-function run1CB110(m, ctx, rec) { throw new Unported(0x1cb110, "AI objective kind 4"); }
+// 0x1CB110(rec): entry kind 4 setup: rec[6] = the first of the eight objective records
+// 0x233E6A (14 bytes: dword +0 done flag, word +4 kind, word +6 thing) still to act on. An
+// open record (dword 0) stops the scan unless it is kind 5 ("get thing +6") and the agent
+// already carries the thing (0x1CB230); a done record is skipped unless it is kind 5 and the
+// agent no longer carries it. Then rec[5] = 0 and rec[0x10] = the record's thing for kinds
+// 1, 2, 5, 14, 15 (else 0). Jump tables 0x1CB038 / 0x1CB07C / 0x1CB0C0; DD 0x1CC8F0 is the
+// same code (tables 0x1CC818 / 0x1CC85C / 0x1CC8A0).
+function run1CB110(m, ctx, rec) {
+  const R = (i) => m.g.x233e6a + 14 * i; // [WF] MAIN 0x1CB11D..0x1CB12B (EAX = 14 * rec[6])
+  m.setU8(rec + 6, 0); // [WF] MAIN 0x1CB119
+  for (;;) {
+    const r = R(m.u8(rec + 6));
+    const open = u32(m, r) === 0; // [WF] MAIN 0x1CB12D..0x1CB134 ([ESP] = 1 / 0 at 0x1CB13F / 0x1CB173)
+    const kind = m.u16(r + 4); // [WF] MAIN 0x1CB138 / 0x1CB176
+    let next = !open; // [WF] MAIN 0x1CB1AB..0x1CB1AF: a JA / default target goes on only for a done record
+    if (kind <= 0x10) { // [WF] MAIN 0x1CB142..0x1CB146 / 0x1CB176..0x1CB17E
+      const t = jt(ctx, open ? 0x1cb038 : 0x1cb07c, kind); // [WF] MAIN 0x1CB14D / 0x1CB189
+      if (t === 0x1cb155 || t === 0x1cb191) { // [WF] MAIN 0x1CB155..0x1CB16F / 0x1CB191..0x1CB1A9: kind 5
+        const has = carries1CB230(m, rec, m.u16(r + 6)); // [WF] MAIN 0x1CB155..0x1CB163 / 0x1CB191..0x1CB19F
+        next = has; // [WF] MAIN 0x1CB16B..0x1CB16F (open: carried -> next, else stop) / 0x1CB1A7..0x1CB1A9 (done: not carried -> stop, else next)
+      } else if (t !== 0x1cb1ab) throw new Unported(t, open ? "0x1CB038 jump target" : "0x1CB07C jump target");
+    }
+    if (!next) break; // [WF] MAIN 0x1CB1AB..0x1CB1AF / 0x1CB1A9
+    const ch = (m.u8(rec + 6) + 1) & 0xff; // [WF] MAIN 0x1CB1B1..0x1CB1B4
+    m.setU8(rec + 6, ch); // [WF] MAIN 0x1CB1B6
+    if (ch >= 8) break; // [WF] MAIN 0x1CB1B9..0x1CB1BC
+  }
+  const r = R(m.u8(rec + 6)); // [WF] MAIN 0x1CB1C2..0x1CB1D4
+  m.setU8(rec + 5, 0); // [WF] MAIN 0x1CB1D0
+  setU32(m, rec + 0x10, 0); // [WF] MAIN 0x1CB1D6
+  const kind = m.u16(r + 4); // [WF] MAIN 0x1CB1DD
+  if (kind > 0x10) return; // [WF] MAIN 0x1CB1E4..0x1CB1E8
+  const t = jt(ctx, 0x1cb0c0, kind); // [WF] MAIN 0x1CB1EF
+  if (t === 0x1cb1f7 || t === 0x1cb207) setU32(m, rec + 0x10, m.g.x22013e + m.u16(r + 6)); // [WF] MAIN 0x1CB1F7..0x1CB21A (0x1CB207: EAX is already 14 * rec[6])
+  else if (t !== 0x1cb21d) throw new Unported(t, "0x1CB0C0 jump target");
+}
+// 0x1CB230(rec, link): 1 if the slot's ped carries the thing `link` (chain +0x3A, next +0x1C).
+// The chain head is compared even when +0x3A is 0 (link 0 then matches). DD 0x1CCA10 same code.
+function carries1CB230(m, rec, link) {
+  let ax = m.u16(u32(m, rec + 0xc) + 0x3a); // [WF] MAIN 0x1CB235..0x1CB240
+  for (;;) {
+    const t = m.g.x22013e + ax; // [WF] MAIN 0x1CB251
+    if (ax === (link & 0xffff)) return true; // [WF] MAIN 0x1CB256..0x1CB265
+    ax = m.u16(t + 0x1c); // [WF] MAIN 0x1CB269
+    if (ax === 0) return false; // [WF] MAIN 0x1CB26D..0x1CB272
+  }
+}
 // 0x1CA960(rec, ord, p, w): attack the thing rec[0x10] once the agent can reach it (DD 0x1CC140,
 // identical but for the order-slot offsets).
 function run1CA960(m, ctx, rec, ord, p, w) {

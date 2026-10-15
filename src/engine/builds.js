@@ -422,6 +422,7 @@ export const base = Object.freeze({
     x212154: 0x212154,
     x212158: 0x212158,
     x21215c: 0x21215c,
+    x21215e: 0x21215e,
     x21216c: 0x21216c,
     x2122b4: 0x2122b4,
     x2122b5: 0x2122b5,
@@ -657,6 +658,9 @@ export const dd = Object.freeze({
   player: Object.freeze({ stride: 0x42d, active: 0x421 }), // [WF] DD 0x1DBD70 imul 0x42d; DD 0x1CB360 (+0x421)
   order: Object.freeze({ stride: 25, x: 9, y: 0xb, z: 0xd, code: 8 }),
   code: Object.freeze([
+    { base: 0x1cb038, dd: 0x1cc818, kind: "jump", count: 17, unit: 4, confidence: "high", labels: [[0x1cc98b, 0x1cb1ab], [0x1cc935, 0x1cb155]] },
+    { base: 0x1cb07c, dd: 0x1cc85c, kind: "jump", count: 17, unit: 4, confidence: "high", labels: [[0x1cc98b, 0x1cb1ab], [0x1cc971, 0x1cb191]] },
+    { base: 0x1cb0c0, dd: 0x1cc8a0, kind: "jump", count: 17, unit: 4, confidence: "high", labels: [[0x1cc9fd, 0x1cb21d], [0x1cc9d7, 0x1cb1f7], [0x1cc9e7, 0x1cb207]] },
     { base: 0x1c9c3c, dd: 0x1cb45c, kind: "jump", count: 13, unit: 4, confidence: "high", labels: [[0x1cb5cd, 0x1c9dac], [0x1cb5db, 0x1c9dba], [0x1cb602, 0x1c9de1], [0x1cb701, 0x1c9ee0], [0x1cb71e, 0x1c9efd], [0x1cb784, 0x1c9f63], [0x1cb88d, 0x1ca06c], [0x1cb9bb, 0x1ca198], [0x1cb9e2, 0x1ca1bf], [0x1cba25, 0x1ca202], [0x1cba5b, 0x1ca238]] },
     { base: 0x1c9c70, dd: 0x1cb490, kind: "jump", count: 8, unit: 4, confidence: "high", labels: [[0x1cb6c5, 0x1c9ea4], [0x1cb6e3, 0x1c9ec2]] },
     { base: 0x1ca514, dd: 0x1cbcf4, kind: "jump", count: 9, unit: 4, confidence: "high", labels: [[0x1cbe23, 0x1ca642], [0x1cbe8c, 0x1ca6aa], [0x1cbed1, 0x1ca6ef], [0x1cbf02, 0x1ca720], [0x1cbf1b, 0x1ca739], [0x1cc02e, 0x1ca84a], [0x1cc0bf, 0x1ca8da], [0x1cc0d3, 0x1ca8ee], [0x1cc0dc, 0x1ca8f7]] },
@@ -1099,6 +1103,7 @@ export const dd = Object.freeze({
     x212154: 0x21abb0, // override: [WF] operand alignment 14/14 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)
     x212158: 0x21abb6, // addrmap fixup-votes 14/14
     x21215c: 0x21abba, // addrmap fixup-votes 3/3
+    x21215e: 0x21abb4, // override: [WF] auto-fire range word: base 0x1E71E1 mov [0x21215E],ax / 0x1E71EB movsx eax,[0x21215E] align with DD 0x1EA07E mov [0x21ABB4],ax / 0x1EA088 movsx eax,[0x21ABB4] (0x1E7150 = DD 0x1E9FE0); the only two operand sites in each build (byte search); not adjacent to x21215c (DD 0x21ABBA)
     x21216c: 0x21abc8, // addrmap fixup-votes 4/4
     x2122b4: 0x21ad10, // addrmap fixup-votes 5/5
     x2122b5: 0x21ad11, // override: [WF] operand alignment 8/9 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)

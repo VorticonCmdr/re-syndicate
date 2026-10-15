@@ -15,6 +15,7 @@
 import { LEVEL_SIZE } from "./level.js";
 import { solid1C6180 } from "./tail/shot.js";
 import { allocEffect, playSound } from "./objects.js";
+import { run1E0310 } from "./passhead.js";
 
 export class Unported extends Error {
   constructor(address, what = "") {
@@ -125,7 +126,7 @@ function decodeJumpTables(exe) {
 
 // [WF] derived from MAIN 0x1D9050..0x1D90DB (writer of [0x214B10] at level setup,
 // with [0x214B72] == 0): one past the highest ped whose +0x18 is non-zero.
-// 0x1E42D0 also writes it (spawn path, not ported). With [0x214B72] != 0 the
+// 0x1E42D0 (persuasion test) stores back the value it read, unchanged. With [0x214B72] != 0 the
 // writer stores 0x225D40 instead; the in-block effect of 0x1E8140 is the same
 // because records above it have +0x18 == 0 and are skipped (0x1E816C).
 export function derivePedEnd(mem) {
@@ -248,7 +249,7 @@ function dispatch8140(mem, ctx, p, state) {
         mem.w8(p + 0x19, 0xd); // [WF] MAIN 0x1E68F8
         mem.w16(p + 0x2c, 0x14); // [WF] MAIN 0x1E68FC
       }
-      const v = order1E4630(mem, p); // [WF] MAIN 0x1E6902..0x1E6903
+      const v = order1E4630(mem, ctx, p); // [WF] MAIN 0x1E6902..0x1E6903
       mem.w8(p + 0x19, v); // [WF] MAIN 0x1E690B
       return { eax: v }; // EAX = 0x1E4630's, as state 42
     }
@@ -302,7 +303,7 @@ function dispatch8140(mem, ctx, p, state) {
         mem.w8(p + 0xa, mem.u8(p + 0xa) & 0xf7); // [WF] MAIN 0x1E7C03..0x1E7C0A
         stop1E4280(mem, p); // [WF] MAIN 0x1E7C0D
       }
-      mem.w8(p + 0x19, order1E4630(mem, p)); // [WF] MAIN 0x1E7C15..0x1E7C1E
+      mem.w8(p + 0x19, order1E4630(mem, ctx, p)); // [WF] MAIN 0x1E7C15..0x1E7C1E
       return;
     }
     case 0x1e84b0: { // state 42 (drafts/ai2): [WF] MAIN 0x1E84B0..0x1E84BA (+0x1D &= 0xF7; CALL 0x1E7FA0)
@@ -311,7 +312,7 @@ function dispatch8140(mem, ctx, p, state) {
       mem.w8(p + 0x54, 0); // [WF] MAIN 0x1E7FAA
       if (dx === 0 || dx > 0x1f4) { mem.w16(p + 0x2c, 0x32); mem.w8(p + 0x19, 0xd); } // [WF] MAIN 0x1E7FAE..0x1E7FC0 (JBE unsigned)
       else mem.w16(p + 0x2c, dx - 1); // [WF] MAIN 0x1E7FC6..0x1E7FC9
-      const v = order1E4630(mem, p); // [WF] MAIN 0x1E7FCD..0x1E7FCE
+      const v = order1E4630(mem, ctx, p); // [WF] MAIN 0x1E7FCD..0x1E7FCE
       mem.w8(p + 0x19, v); // [WF] MAIN 0x1E7FD6
       return { eax: v }; // EAX = 0x1E4630's (constant, or AX = state with AH = 0; upper half not needed)
     }
@@ -342,7 +343,34 @@ function dispatch8140(mem, ctx, p, state) {
       mem.w8(p + 0x1d, mem.u8(p + 0x1d) | 8);
       return run1E7690(mem, ctx, p);
     case 0x1e8443: case 0x1e8452: case 0x1e8461: // [WF] MAIN 0x1E8443 / 0x1E8452 / 0x1E8461: +0x1D &= 0xF7 only (drafts/missions)
+    case 0x1e82d0: // state 16: [WF] MAIN 0x1E82D0..0x1E82D9 +0x1D &= 0xF7, no call (DD 0x1EB1DC same)
       return clear8();
+    case 0x1e8256: // state 9: [WF] MAIN 0x1E8256..0x1E8260 (+0x1D &= 0xF7; CALL 0x1E6750); DD 0x1EB163 -> 0x1E9610 same code
+      clear8();
+      return pickup1E6750(mem, ctx, p);
+    case 0x1e826a: // state 10: [WF] MAIN 0x1E826A..0x1E8274 (+0x1D &= 0xF7; CALL 0x1E6870); DD 0x1EB177 -> 0x1E9730 same code
+      clear8();
+      mem.w8(p + 0x54, 0); // [WF] MAIN 0x1E6876
+      drop1EE160(mem, p); // [WF] MAIN 0x1E6875..0x1E687A
+      if (frame1DD2C0(mem, ctx, p) & 0xffff) { // [WF] MAIN 0x1E6882..0x1E688E
+        mem.w8(p + 0x1a, 0x20); // [WF] MAIN 0x1E6891
+        stop1E4280(mem, p); // [WF] MAIN 0x1E6895
+      }
+      return;
+    case 0x1e827e: // state 11: [WF] MAIN 0x1E827E..0x1E8288 (+0x1D &= 0xF7; CALL 0x1E68A0); DD 0x1EB18B -> 0x1E9760 same code
+      clear8();
+      mem.w16(p + 0x44, mem.u16(p + 0x2c)); // [WF] MAIN 0x1E68A4..0x1E68A9 (hold the item +0x2C)
+      return stop1E4280(mem, p); // [WF] MAIN 0x1E68AD
+    case 0x1e83b9: // state 28: [WF] MAIN 0x1E83B9..0x1E83C2 (+0x1D &= 0xF7; CALL 0x1E7150); DD 0x1EB2C5 -> 0x1E9FE0
+      clear8();
+      return autofire1E7150(mem, ctx, p);
+    case 0x1e83e0: // state 30: [WF] MAIN 0x1E83E0..0x1E83EA (+0x1D |= 8; CALL 0x1E73A0); DD 0x1EB2ED -> 0x1EA240
+      mem.w8(p + 0x1d, mem.u8(p + 0x1d) | 8);
+      return follower1E73A0(mem, ctx, p);
+    case 0x1e84c9: // state 44: [WF] MAIN 0x1E84C9..0x1E84CA (CALL 0x1E8060, no +0x1D change); DD 0x1EB3D6 -> 0x1EAF30 same code
+      mem.w8(p + 0x54, 0); // [WF] MAIN 0x1E8066 (just persuaded: stand while the animation runs)
+      if (frame1DD2C0(mem, ctx, p) & 0xffff) stop1E4280(mem, p); // [WF] MAIN 0x1E806A..0x1E8078
+      return;
     default:
       throw new Unported(target, `0x1E8140 handler for ped state ${state}`);
   }
@@ -421,7 +449,27 @@ function react592E(mem, ctx, p) {
       if (other === p) continue; // [WF] MAIN 0x1E59EE
       if (!(L.flags[i] & 0x11)) continue; // [WF] MAIN 0x1E59F6
       if (thingIndexGroup(mem, other) === myGroup) continue; // [WF] MAIN 0x1E5A21
-      throw new Unported(0x1e5a2a, "agent reaction (0x1EE3C0/0x1E4EE0/0x1DD490)");
+      // [WF] MAIN 0x1E5A2A..0x1E5AFD (DD 0x1E887A.., same code): draw a weapon that reaches d,
+      // then shoot back (state 0x1C, auto-fire) when a shot would reach the threat, or flee
+      // (state 0x1F) when unarmed; the list walk goes on either way (0x1E5B01).
+      const held = mem.g.x22013e + mem.u16(p + 0x44); // [WF] MAIN 0x1E5A2A..0x1E5A30
+      if (held >>> 0 < mem.g.x2296a0 || mem.s16(held + 0x14) < 0) mem.w16(p + 0x44, pickWeapon1EE3C0(mem, ctx, p, d)); // [WF] MAIN 0x1E5A35..0x1E5A52
+      if (mem.u16(p + 0x44) === 0) mem.w16(p + 0x44, pickWeapon1EE3C0(mem, ctx, p, d)); // [WF] MAIN 0x1E5A56..0x1E5A6C
+      if (mem.u16(p + 0x44) === 0) continue; // [WF] MAIN 0x1E5A70..0x1E5A75
+      const type = mem.u8(mem.g.x22013e + mem.u16(p + 0x44) + 0x19); // [WF] MAIN 0x1E5A7B..0x1E5A86
+      const range = s16(ipaRatio(mem, p, 0x51, 0x50, weaponRange(ctx, type))); // [WF] MAIN 0x1E5A89..0x1E5AA3 (0x1E4090; CWDE)
+      if ((range >>> 0) <= d) continue; // [WF] MAIN 0x1E5AA7..0x1E5AA9 (CMP EAX,ESI; JBE unsigned)
+      if (los1E4EE0(mem, ctx, p, other, range) === other) { // [WF] MAIN 0x1E5AAB..0x1E5AB9
+        mem.w8(p + 0x46, 0); // [WF] MAIN 0x1E5ABB
+        mem.w16(p + 0x42, 3); // [WF] MAIN 0x1E5ABF
+        const dy = s16(mem.u16(other + 6) - mem.u16(p + 6)); // [WF] MAIN 0x1E5AC5..0x1E5ACF
+        const dx = s16(mem.u16(other + 4) - mem.u16(p + 4)); // [WF] MAIN 0x1E5AD0..0x1E5ADB
+        mem.w8(p + 0x19, 0x1c); // [WF] MAIN 0x1E5AE2
+        mem.w8(p + 0x1a, dir1DD490(ctx, dx, dy)); // [WF] MAIN 0x1E5ADD / 0x1E5AE9
+      } else if (mem.u16(p + 0x3a) === 0) { // [WF] MAIN 0x1E5AEE..0x1E5AF3
+        mem.w8(p + 0x19, 0x1f); // [WF] MAIN 0x1E5AF9
+        mem.w16(p + 0x2a, L.links[i]); // [WF] MAIN 0x1E5AF5 / 0x1E5AFD
+      }
     }
     return;
   }
@@ -762,7 +810,7 @@ function idle1E5F90(mem, ctx, p) {
   mem.w8(p + 0x54, 0); // [WF] MAIN 0x1E5F98
   mem.w8(p + 0xa, mem.u8(p + 0xa) & 0xf7); // [WF] MAIN 0x1E5F95..0x1E5FA0
   frame1DD2C0(mem, ctx, p); // [WF] MAIN 0x1E5FA3
-  mem.w8(p + 0x19, order1E4630(mem, p)); // [WF] MAIN 0x1E5FAC..0x1E5FB4
+  mem.w8(p + 0x19, order1E4630(mem, ctx, p)); // [WF] MAIN 0x1E5FAC..0x1E5FB4
 }
 
 // 0x1DD2C0: +0x10 = frames[+0x10].next ([0x209368], 8-byte records, +6)
@@ -778,7 +826,7 @@ function frame1DD2C0(mem, ctx, p) {
 function fire1E7FE0(mem, ctx, p) {
   mem.w8(p + 0x54, 0); // [WF] MAIN 0x1E7FE8
   mem.w8(p + 0xa, mem.u8(p + 0xa) & 0xf7); // [WF] MAIN 0x1E7FE5 / 0x1E7FEC / 0x1E7FF0
-  const r = order1E4630(mem, p); // [WF] MAIN 0x1E7FF3 (ECX = EAX)
+  const r = order1E4630(mem, ctx, p); // [WF] MAIN 0x1E7FF3 (ECX = EAX)
   if ((r & 0xffff) !== mem.u8(p + 0x19)) { // [WF] MAIN 0x1E7FFA..0x1E8009 (EDX = byte +0x19, EAX & 0xFFFF)
     mem.w8(p + 0x19, r); // [WF] MAIN 0x1E800B MOV [EBX+0x19],CL
     return;
@@ -803,7 +851,7 @@ function weaponFire1EE0D0(ctx, mem, p) {
 }
 
 // 0x1E4630: consume pending order bits in +0xC, return new state (AL)
-function order1E4630(mem, p) {
+export function order1E4630(mem, ctx, p) {
   const dx = mem.u16(p + 0xc); // [WF] MAIN 0x1E4635
   if (dx === 0) return mem.u8(p + 0x19); // [WF] MAIN 0x1E463C / 0x1E46F4
   mem.w16(p + 0xc, 0); // [WF] MAIN 0x1E4644
@@ -814,8 +862,66 @@ function order1E4630(mem, p) {
   if (dl & 0x40) { set8(); return 0x12; } // [WF] MAIN 0x1E466F..0x1E467A
   if (dl & 0x01) { set8(); return 0x13; } // [WF] MAIN 0x1E4684..0x1E468F
   if (dl & 0x10) { set8(); return 0x11; } // [WF] MAIN 0x1E4699..0x1E46A4
-  if (dh & 0x04) throw new Unported(0x1e46b3, "0x1E42D0 (enter vehicle?)");
+  if (dh & 0x04) { // [WF] MAIN 0x1E46AE..0x1E46B1: persuadertron hit by the thing +0x16 (DD 0x1E74BE, same code)
+    if (persuade1E42D0(mem, ctx, mem.g.x22013e + mem.u16(p + 0x16), p) & 0xffff) { // [WF] MAIN 0x1E46B3..0x1E46CB
+      mem.w8(p + 0x58, 0x1e); // [WF] MAIN 0x1E46D0 (resume as a follower, state 30)
+      mem.w8(p + 0xa, mem.u8(p + 0xa) | 8); // [WF] MAIN 0x1E46CD..0x1E46D7
+      mem.w16(p + 0x20, mem.u16(p + 0x16)); // [WF] MAIN 0x1E46DB..0x1E46E1 (led by the persuader)
+      sound1C4390(mem, ctx, 0xe, p); // [WF] MAIN 0x1E46DA..0x1E46E5 (0x1C4390(0xE, ped))
+      return 0x2c; // [WF] MAIN 0x1E46EA (state 44)
+    }
+  }
   return mem.u8(p + 0x19); // [WF] MAIN 0x1E46F4
+}
+
+// 0x1C4390(id, thing): positional sound (objects.js playSound), from the ped code.
+function sound1C4390(mem, ctx, id, p) {
+  if (!ctx.outside) throw new Unported(0x1c4390, "0x1C4390 sound needs ctx.outside");
+  playSound(mem.level, ctx, id, p - mem.base);
+}
+
+// 0x1E42D0(persuader, victim): 1 if the persuader's group can take the victim over.
+// Strength = (followers led by the persuader's group, weighted by class) * (persuader's
+// +0x3C bits 9..10 + 1) + 1; an agent victim resists with its own group's strength and
+// needs >= 0x20, others need 1 / 2 / 4 / 8 for class bits 1 / 0x10 / 8 / 4. Groups of
+// followers are (+0x20 link - 2) / 0x2E0 (unsigned DIV: no leader wraps to 0x590B21).
+// DD 0x1E70C0: after the two group tests the victim is replaced by its leader when it has one.
+export function persuade1E42D0(mem, ctx, a, v) {
+  const end = ctx.g.pedEnd; // [WF] MAIN 0x1E42D7 EBP = [0x214B10] (stored back unchanged at every return)
+  if (end === undefined) throw new Unported(0x1e42d7, "[0x214B10] not supplied");
+  const aLink = (a - mem.g.x22013e) & 0xffff; // [WF] MAIN 0x1E42DD..0x1E42E6 [ESP+4] (word used)
+  const lead = mem.u16(v + 0x20); // [WF] MAIN 0x1E42F0
+  if (lead !== 0 && thingIndexGroup(mem, mem.g.x22013e + lead) === thingIndexGroup(mem, a)) return 0; // [WF] MAIN 0x1E42FB..0x1E4353
+  if (thingIndexGroup(mem, v) === thingIndexGroup(mem, a)) return 0; // [WF] MAIN 0x1E4359..0x1E43A3
+  if (ctx.data.build.id === "dd" && mem.u16(v + 0x20) !== 0) v = mem.g.x22013e + mem.u16(v + 0x20); // [WF] DD 0x1E719D..0x1E71B5
+  const grp = (link) => Math.trunc((((link & 0xffff) - 2) >>> 0) / 0x2e0); // [WF] MAIN 0x1E43DE..0x1E43E7 (SUB EAX,2; XOR EDX,EDX; DIV)
+  const mods = (t) => ((mem.u16(t + 0x3c) & 0x600) >> 9) + 1; // [WF] MAIN 0x1E449E..0x1E44B5 (AND AH,6; XOR AL,AL; SAR 9; INC)
+  let ecx = 0, esi = 0;
+  if (mem.u8(v + 0x1c) & 2) { // [WF] MAIN 0x1E43A9..0x1E43B1: an agent victim
+    const vLink = (v - mem.g.x22013e) & 0xffff; // [WF] MAIN 0x1E43B7..0x1E43C1 [ESP+8]
+    const w = (dh) => (dh & 2 ? 5 : dh & 4 ? 4 : dh & 8 ? 3 : dh & 0x10 ? 2 : dh & 1 ? 1 : 0); // [WF] MAIN 0x1E4405..0x1E4441 / 0x1E445E..0x1E448E
+    for (let b = mem.g.x220140; (b >>> 0) < (end >>> 0); b += PED_STRIDE) { // [WF] MAIN 0x1E43BC..0x1E43C7 / 0x1E448F..0x1E4494
+      if (mem.u8(b + 0xb) & 1) continue; // [WF] MAIN 0x1E43CD
+      const g = grp(mem.u16(b + 0x20)); // [WF] MAIN 0x1E43D7..0x1E43E9
+      if (g === grp(vLink)) esi = (esi + w(mem.u8(b + 0x1c))) | 0; // [WF] MAIN 0x1E43EB..0x1E4403
+      else if (g === grp(aLink)) ecx = (ecx + w(mem.u8(b + 0x1c))) | 0; // [WF] MAIN 0x1E4444..0x1E445C
+    }
+    ecx = (Math.imul(ecx & 0xffff, mods(a)) + 1) & 0xffff; // [WF] MAIN 0x1E449A..0x1E44B6 / 0x1E44D8
+    esi = (Math.imul(esi & 0xffff, mods(v)) + 1) & 0xffff; // [WF] MAIN 0x1E44B9..0x1E44D5 / 0x1E44D9
+    return ecx >= 0x20 && ecx > esi ? 1 : 0; // [WF] MAIN 0x1E44DA..0x1E44ED (JB / JBE, 16-bit)
+  }
+  for (let b = mem.g.x220140; (b >>> 0) < (end >>> 0); b += PED_STRIDE) { // [WF] MAIN 0x1E4500..0x1E4507 / 0x1E4560..0x1E4565
+    if (grp(mem.u16(b + 0x20)) !== grp(aLink) || mem.u8(b + 0xb) & 1) continue; // [WF] MAIN 0x1E4512..0x1E4537
+    const al = mem.u8(b + 0x1c); // [WF] MAIN 0x1E4539
+    ecx = (ecx + (al & 2 ? 5 : al & 4 ? 2 : al & 8 ? 2 : al & 0x11 ? 1 : 0)) | 0; // [WF] MAIN 0x1E453C..0x1E455F
+  }
+  ecx = (Math.imul(ecx & 0xffff, mods(a)) + 1) & 0xffff; // [WF] MAIN 0x1E4567..0x1E458D
+  const dh = mem.u8(v + 0x1c); // [WF] MAIN 0x1E4586..0x1E458A
+  if (dh & 1 && ecx >= 1) return 1; // [WF] MAIN 0x1E458E..0x1E4599
+  if (mem.u8(v + 0x1c) & 0x10 && ecx >= 2) return 1; // [WF] MAIN 0x1E45AC..0x1E45BC
+  if (mem.u8(v + 0x1c) & 8 && ecx >= 4) return 1; // [WF] MAIN 0x1E45CF..0x1E45DF
+  if (mem.u8(v + 0x1c) & 4 && ecx >= 8) return 1; // [WF] MAIN 0x1E45F2..0x1E4602
+  return 0; // [WF] MAIN 0x1E4615
 }
 
 // 0x1E4280: stop; state from +0x58
@@ -878,7 +984,7 @@ function wander1E7DF0(mem, ctx, p) {
       link = mem.u16(t); // [WF] MAIN 0x1E7E71
     }
   }
-  mem.w8(p + 0x19, order1E4630(mem, p)); // [WF] MAIN 0x1E7E80..0x1E7E89
+  mem.w8(p + 0x19, order1E4630(mem, ctx, p)); // [WF] MAIN 0x1E7E80..0x1E7E89
 }
 
 // 0x1E6160 (states 2, 3): walk towards (+0x2E, +0x30)
@@ -893,7 +999,7 @@ function walk1E6160(mem, ctx, p) {
   heading1E3C40(mem, ctx, p); // [WF] MAIN 0x1E61AC
   if (step1E3CA0(mem, ctx, p) & 0xffff) // [WF] MAIN 0x1E61B5..0x1E61C0
     path1E47E0(mem, ctx, p, 0x1f4); // [WF] MAIN 0x1E61C2..0x1E61C8
-  mem.w8(p + 0x19, order1E4630(mem, p)); // [WF] MAIN 0x1E61D1..0x1E61DA
+  mem.w8(p + 0x19, order1E4630(mem, ctx, p)); // [WF] MAIN 0x1E61D1..0x1E61DA
   frame1DD2C0(mem, ctx, p); // [WF] MAIN 0x1E61DD
 }
 
@@ -1110,7 +1216,7 @@ function follow1E61F0(mem, ctx, p) {
   }
   heading1E3C40(mem, ctx, p); // [WF] MAIN 0x1E62EA
   if (step1E3CA0(mem, ctx, p) & 0xffff) path1E47E0(mem, ctx, p, 0x1f4); // [WF] MAIN 0x1E62F3..0x1E6307
-  mem.w8(p + 0x19, order1E4630(mem, p)); // [WF] MAIN 0x1E630F..0x1E6319
+  mem.w8(p + 0x19, order1E4630(mem, ctx, p)); // [WF] MAIN 0x1E630F..0x1E6319
   frame1DD2C0(mem, ctx, p); // [WF] MAIN 0x1E631C
 }
 
@@ -1202,7 +1308,7 @@ function await1E7E90(mem, ctx, p) {
   const old = mem.u16(p + 0x42); // [WF] MAIN 0x1E7F61
   mem.w16(p + 0x42, old - 1); // [WF] MAIN 0x1E7F65..0x1E7F68
   if (old === 0) { mem.w8(p + 0x1a, mem.u8(p + 0x1a) + 0x80); stop1E4280(mem, p); } // [WF] MAIN 0x1E7F6C..0x1E7F7B
-  mem.w8(p + 0x19, order1E4630(mem, p)); // [WF] MAIN 0x1E7F83..0x1E7F8C
+  mem.w8(p + 0x19, order1E4630(mem, ctx, p)); // [WF] MAIN 0x1E7F83..0x1E7F8C
 }
 
 // 0x1E6590 (state 8, drafts/missions): riding in the vehicle chain +0x24.
@@ -1333,7 +1439,7 @@ function offroad1E7C30(mem, ctx, p) {
   move1DD3C0(ctx, mem.u8(p + 0x54), mem.u8(p + 0x1a)); // [WF] MAIN 0x1E7D97..0x1E7DAD
   if (step1E3CA0(mem, ctx, p) & 0xffff) side1E4700(mem, ctx, p, 0xa); // [WF] MAIN 0x1E7DB5..0x1E7DC6
   frame1DD2C0(mem, ctx, p); // [WF] MAIN 0x1E7DCF
-  mem.w8(p + 0x19, order1E4630(mem, p)); // [WF] MAIN 0x1E7DD8..0x1E7DE0
+  mem.w8(p + 0x19, order1E4630(mem, ctx, p)); // [WF] MAIN 0x1E7DD8..0x1E7DE0
 }
 
 // 0x1E3C40
@@ -1739,14 +1845,30 @@ function avoid1E6960(mem, ctx, p, turn, at) {
   const g = ctx.g;
   if (mem.s16(p + 0x2e) >> 8 === s16(g.g214B58) >> 8 && mem.s16(p + 0x30) >> 8 === s16(g.g214B5A) >> 8) // [WF] MAIN 0x1E6966..0x1E698E (0x1E6AD6..0x1E6AFE)
     return stop1E4280(mem, p); // [WF] MAIN 0x1E6ABB (0x1E6C2B)
-  if (mem.u16(p + 0x20) !== 0) throw new Unported(at + 0x41, "avoidance while linked through +0x20 (0x1EE3C0)"); // [WF] MAIN 0x1E6994..0x1E699B
+  const lead = mem.u16(p + 0x20); // [WF] MAIN 0x1E6994..0x1E699B (0x1E6B04..0x1E6B0B)
+  if (lead !== 0) { // [WF] MAIN 0x1E69A1..0x1E6A37 (0x1E6B11..0x1E6BA7): a follower; DD 0x1E9820 / 0x1E9980
+    const L = mem.g.x22013e + lead; // [WF] MAIN 0x1E69A1..0x1E69A6
+    if (mem.s16(L + 0x2e) >> 8 !== mem.s16(p + 0x2e) >> 8 || mem.s16(L + 0x30) >> 8 !== mem.s16(p + 0x30) >> 8) // [WF] MAIN 0x1E69AC..0x1E69CE
+      stop1E4280(mem, p); // [WF] MAIN 0x1E69D0..0x1E69D1 (the leader's target moved; the pass goes on)
+    copyLeader(mem, ctx, p, L); // [WF] MAIN 0x1E69D9..0x1E6A04
+    if (mem.u8(L + 0xb) & 1) { // [WF] MAIN 0x1E6A08..0x1E6A0C: the leader is dead
+      if (ctx.data.build.id === "dd") mem.w8(p + 0x58, 0); // [WF] DD 0x1E98CF (leader link kept)
+      else {
+        mem.w16(p + 0x20, 0); // [WF] MAIN 0x1E6A0E
+        mem.w8(p + 0x58, 0x1e); // [WF] MAIN 0x1E6A17
+        mem.w8(p + 0xa, mem.u8(p + 0xa) & 0xf7); // [WF] MAIN 0x1E6A14..0x1E6A1F
+      }
+      return stop1E4280(mem, p); // [WF] MAIN 0x1E6A22 -> 0x1E6ABC
+    }
+    mem.w8(p + 0x54, speed1E41B0(mem, ctx, p, mem.u8(p + 0x55))); // [WF] MAIN 0x1E6A27..0x1E6A37
+  }
   if (!(follow1E4CF0(mem, ctx, p, turn) & 0xffff)) return stop1E4280(mem, p); // [WF] MAIN 0x1E6A3A..0x1E6A48
   mem.w8(p + 0x54, speed1E41B0(mem, ctx, p, mem.u8(p + 0x55))); // [WF] MAIN 0x1E6A4A..0x1E6A57
   move1DD3C0(ctx, mem.u8(p + 0x54), mem.u8(p + 0x1a)); // [WF] MAIN 0x1E6A5A..0x1E6A73
   const z = s16(g.g214B5C + g.g212158); // [WF] MAIN 0x1E6A78..0x1E6A88 (not stored to 0x214B5C)
   place1DD560(mem, p, s16(g.g214B58), s16(g.g214B5A), z); // [WF] MAIN 0x1E6A89..0x1E6A9B
   frame1DD2C0(mem, ctx, p); // [WF] MAIN 0x1E6AA4
-  mem.w8(p + 0x19, order1E4630(mem, p)); // [WF] MAIN 0x1E6AAD..0x1E6AB5
+  mem.w8(p + 0x19, order1E4630(mem, ctx, p)); // [WF] MAIN 0x1E6AAD..0x1E6AB5
 }
 
 // 0x1E4700(ped, n): pick an avoidance side after a blocked step (no 0x209330 gate)
@@ -1862,7 +1984,7 @@ function roam1E7260(mem, ctx, p) {
   mem.w8(p + 0x1a, mem.u8(p + 0x1a) + u8(r - 1)); // [WF] MAIN 0x1E736F..0x1E737C
   mem.w8(p + 0xb, mem.u8(p + 0xb) | 0x10); // [WF] MAIN 0x1E7374..0x1E7380
   frame1DD2C0(mem, ctx, p); // [WF] MAIN 0x1E7383
-  mem.w8(p + 0x19, order1E4630(mem, p)); // [WF] MAIN 0x1E738C..0x1E7394
+  mem.w8(p + 0x19, order1E4630(mem, ctx, p)); // [WF] MAIN 0x1E738C..0x1E7394
 }
 
 // 0x1E5FF0 (state 1): next command of the ped's list at 0x22FCA0 + [+0x26]
@@ -1878,7 +2000,6 @@ function script1E5FF0(mem, ctx, p) {
   const r = mem.g.x22fca0 + dx; // [WF] MAIN 0x1E6016..0x1E601B
   const k = u8(mem.u8(r + 7) - 1); // [WF] MAIN 0x1E6021..0x1E6024
   const t = k < ctx.tables.t5ff0.length ? ctx.tables.t5ff0[k] : 0x1e613f; // [WF] MAIN 0x1E6026..0x1E6033 (CMP 0xA, JA -> 0x1E613F); [WF] DD 0x1E8E96 CMP AL,0xB
-  if (t === 0x1e60df || t === 0x1e60ee) throw new Unported(t, `script command ${k + 1} (0x1C44F0/0x1C4540)`);
   mem.w8(p + 0x54, 0); // [WF] MAIN 0x1E5FFB
   const set = (st, s58) => { mem.w8(p + 0x19, st); if (s58 !== undefined) mem.w8(p + 0x58, s58); };
   switch (t) {
@@ -1888,6 +2009,8 @@ function script1E5FF0(mem, ctx, p) {
       mem.w16(p + 0x30, (mem.u8(r + 5) << 7) + 0x40);
       mem.w16(p + 0x32, mem.u8(r + 6) << 7);
       break;
+    case 0x1e60df: set(0, 0); lose1C44F0(ctx); break; // [WF] MAIN 0x1E60DF..0x1E60EC: command 7, mission lost (DD 0x1E8F52 -> 0x1C5D50)
+    case 0x1e60ee: set(0, 0); win1C4540(ctx); break; // [WF] MAIN 0x1E60EE..0x1E60FB: command 11, mission won (DD 0x1E8F64 -> 0x1C5DA0)
     case 0x1e6076: // [WF] MAIN 0x1E6076..0x1E608D
       if (mem.u16(p + 0x24) !== 0) break;
       set(5, 6); mem.w16(p + 0x2c, mem.u16(r + 2));
@@ -2004,7 +2127,7 @@ function knock1E6DF0(mem, ctx, p) {
       stop1E4280(mem, p); // [WF] MAIN 0x1E6EAD
     }
   }
-  mem.w8(p + 0x19, order1E4630(mem, p)); // [WF] MAIN 0x1E6EB5..0x1E6EBE
+  mem.w8(p + 0x19, order1E4630(mem, ctx, p)); // [WF] MAIN 0x1E6EB5..0x1E6EBE
 }
 
 // ============================================== death states (drafts/peds-death)
@@ -2102,7 +2225,7 @@ function wait1E6910(mem, ctx, p) {
     mem.w8(p + 0x46, 0); // [WF] MAIN 0x1E6931
     stop1E4280(mem, p); // [WF] MAIN 0x1E6935
   } else mem.w16(p + 0x2c, dx - 1); // [WF] MAIN 0x1E693F..0x1E6942
-  mem.w8(p + 0x19, order1E4630(mem, p)); // [WF] MAIN 0x1E6947..0x1E694F
+  mem.w8(p + 0x19, order1E4630(mem, ctx, p)); // [WF] MAIN 0x1E6947..0x1E694F
 }
 
 // 0x1DD490(dx, dy): 0x203B09 on the sign-extended words
@@ -2121,7 +2244,7 @@ function face1E7770(mem, ctx, p) {
   const dx = s16(mem.u16(t + 4) - mem.u16(p + 4)); // [WF] MAIN 0x1E77A6..0x1E77B6
   mem.w8(p + 0x1a, dir1DD490(ctx, dx, dy)); // [WF] MAIN 0x1E77B8..0x1E77BD
   mem.w16(p + 0x2c, n - 1); // [WF] MAIN 0x1E77C0..0x1E77C9
-  mem.w8(p + 0x19, order1E4630(mem, p)); // [WF] MAIN 0x1E77CD..0x1E77D5
+  mem.w8(p + 0x19, order1E4630(mem, ctx, p)); // [WF] MAIN 0x1E77CD..0x1E77D5
 }
 
 // 0x1E77E0 (state 32): turn to the threat [+0x2A]; run away when close, else
@@ -2139,7 +2262,7 @@ function run1E7690(mem, ctx, p) {
   const d = dist1CB540(ctx.exe, s16(mem.u16(t + 4) - mem.u16(p + 4)), s16(mem.u16(t + 6) - mem.u16(p + 6))) & 0xffff; // [WF] MAIN 0x1E770A..0x1E7730
   if (d > s16(ipaRatio(mem, p, 0x51, 0x50, 0xa00))) stop1E4280(mem, p); // [WF] MAIN 0x1E7728..0x1E7741 (0x1E4090; CWDE; JLE)
   frame1DD2C0(mem, ctx, p); // [WF] MAIN 0x1E7749
-  mem.w8(p + 0x19, order1E4630(mem, p)); // [WF] MAIN 0x1E7752..0x1E775B
+  mem.w8(p + 0x19, order1E4630(mem, ctx, p)); // [WF] MAIN 0x1E7752..0x1E775B
 }
 
 function flee1E77E0(mem, ctx, p) {
@@ -2164,8 +2287,7 @@ function flee1E77E0(mem, ctx, p) {
     mem.w8(p + 0x46, 0); // [WF] MAIN 0x1E7871
     mem.w8(p + 0x19, 0x1f); // [WF] MAIN 0x1E7875
   }
-  if (mem.u16(t + 0x24) !== 0) // [WF] MAIN 0x1E7879..0x1E7880
-    throw new Unported(0x1e7886, "threat linked through +0x24 (vehicle chain, 0x1E50F0)");
+  if (mem.u16(t + 0x24) !== 0) return fleeVehicle1E7886(mem, ctx, p, t, ebp); // [WF] MAIN 0x1E7879..0x1E7880
   const move = (dir) => { // 0x1E41B0 speed, 0x1DD3C0 move, 0x1E3CA0 commit
     mem.w8(p + 0x54, speed1E41B0(mem, ctx, p, mem.u8(p + 0x55))); // [WF] MAIN 0x1E7A03..0x1E7A10 / 0x1E7AD5..0x1E7AE2
     move1DD3C0(ctx, mem.u8(p + 0x54), dir); // [WF] MAIN 0x1E7A32 / 0x1E7AFE
@@ -2191,14 +2313,18 @@ function flee1E77E0(mem, ctx, p) {
     if (dist < 0x300) tail = false; // [WF] MAIN 0x1E7ACE..0x1E7AD3 (JC -> 0x1E7B28)
     else if (move(mem.u8(p + 0x1a)) & 0xffff) side1E4700(mem, ctx, p, 10); // [WF] MAIN 0x1E7AE7..0x1E7B17
   }
-  if (tail) frame1DD2C0(mem, ctx, p); // [WF] MAIN 0x1E7B1F..0x1E7B20
+  fleeTail1E7B1F(mem, ctx, p, tail);
+}
+// 0x1E7B1F (frame, when `frame`) / 0x1E7B28: count +0x42 down; at < 0 wait (state 13), then the order.
+function fleeTail1E7B1F(mem, ctx, p, frame) {
+  if (frame) frame1DD2C0(mem, ctx, p); // [WF] MAIN 0x1E7B1F..0x1E7B20
   const si = mem.s16(p + 0x42); // [WF] MAIN 0x1E7B28
   if (si < 0) { // [WF] MAIN 0x1E7B2C..0x1E7B2F
     const a = ipaRatio(mem, p, 0x49, 0x48, 0x32); // [WF] MAIN 0x1E7B34 0x1E4150(ped, 0x32)
     mem.w8(p + 0x19, 0xd); // [WF] MAIN 0x1E7B3E
     mem.w16(p + 0x2c, 0x32 - a); // [WF] MAIN 0x1E7B39..0x1E7B47
   } else if (si > 0) mem.w16(p + 0x42, si - 1); // [WF] MAIN 0x1E7B4D..0x1E7B52
-  mem.w8(p + 0x19, order1E4630(mem, p)); // [WF] MAIN 0x1E7B56..0x1E7B5F
+  mem.w8(p + 0x19, order1E4630(mem, ctx, p)); // [WF] MAIN 0x1E7B56..0x1E7B5F
 }
 
 // 0x1E4EE0(ped, target, range): 1-ish (non-zero) if a shot from ped would reach
@@ -2336,4 +2462,324 @@ function delay1EE020(mem, ctx, p) {
   const t = mem.g.x22013e + w; // [WF] MAIN 0x1EE02E..0x1EE033
   if (mem.s16(t + 0x14) < 0) return; // [WF] MAIN 0x1EE038
   mem.w8(p + 0x46, ctx.data.u8(ctx.data.g.x20e72e + mem.u8(t + 0x19))); // [WF] MAIN 0x1EE03F..0x1EE04D (MAIN data object)
+}
+
+// ============================================ items, followers, auto-fire (drafts/peds-static)
+// u16 [0x20E6F2 + 2*type]: weapon range (MAIN data object).
+const weaponRange = (ctx, type) => ctx.data.u8(ctx.data.g.x20e6f2 + 2 * type) | (ctx.data.u8(ctx.data.g.x20e6f3 + 2 * type) << 8);
+// byte [0x20E6B6 + type]: weapon class (0x1EE100's table), read from the executable image.
+const weaponClassOf = (ctx, type) => ctx.exe.u8(ctx.exe.g.x20e6b6 + type);
+
+// 0x1E6750 (state 9): pick up the item +0x2C once standing on it: clamp its +0x14 to the
+// type's maximum (u16 [0x20E76A + 2*type]), append it to the carried chain (+0x3A, next
+// +0x1C, back link +0x1E), mark it carried (+0xA |= 1, owner +0x20), then stop.
+// DD 0x1E9610 is the same code.
+export function pickup1E6750(mem, ctx, p) {
+  const t = mem.g.x22013e + mem.u16(p + 0x2c); // [WF] MAIN 0x1E6757..0x1E6761
+  mem.w8(p + 0x54, 0); // [WF] MAIN 0x1E675D
+  if (mem.u16(p + 4) !== mem.u16(t + 4) || mem.u16(p + 6) !== mem.u16(t + 6) || // [WF] MAIN 0x1E6767..0x1E6779
+    Math.abs(mem.s16(p + 8) - mem.s16(t + 8)) > 0x80) { // [WF] MAIN 0x1E677B..0x1E6793 (0x1F17C0; JLE)
+    mem.w8(p + 0x19, 5); mem.w8(p + 0x58, 9); // [WF] MAIN 0x1E6795..0x1E6799: walk there first
+    return;
+  }
+  if (mem.u8(t + 0xa) & 1) return stop1E4280(mem, p); // [WF] MAIN 0x1E67A1..0x1E67A8 -> 0x1E6862 (taken already)
+  if (!(frame1DD2C0(mem, ctx, p) & 0xffff)) return; // [WF] MAIN 0x1E67AD..0x1E67B9
+  const di = mem.s16(t + 0x14); // [WF] MAIN 0x1E67BF
+  mem.w16(t + 0x1c, 0); // [WF] MAIN 0x1E67C3
+  if (di >= 0) { // [WF] MAIN 0x1E67C9..0x1E67CC
+    const type = mem.u8(t + 0x19); // [WF] MAIN 0x1E67D0
+    const max = ctx.data.u8(ctx.data.g.x20e76a + 2 * type) | (ctx.data.u8(ctx.data.g.x20e76a + 2 * type + 1) << 8); // [WF] MAIN 0x1E67D5
+    if (di > max) mem.w16(t + 0x14, max); // [WF] MAIN 0x1E67DD..0x1E67E7 (MOVSX vs zero-extended; JLE)
+  }
+  const self = (t - mem.g.x22013e) & 0xffff;
+  if (mem.u16(p + 0x3a) !== 0) { // [WF] MAIN 0x1E67EB..0x1E67F0
+    let e = mem.g.x22013e + mem.u16(p + 0x3a); // [WF] MAIN 0x1E67F2..0x1E67F8
+    while (mem.u16(e + 0x1c) !== 0) e = mem.g.x22013e + mem.u16(e + 0x1c); // [WF] MAIN 0x1E67FD..0x1E6817
+    mem.w16(t + 0x1e, e - mem.g.x22013e); // [WF] MAIN 0x1E6819..0x1E6821
+    mem.w16(e + 0x1c, self); // [WF] MAIN 0x1E6825..0x1E682D
+  } else {
+    mem.w16(t + 0x1e, p - mem.g.x22013e); // [WF] MAIN 0x1E6833..0x1E683A
+    mem.w16(p + 0x3a, self); // [WF] MAIN 0x1E683E..0x1E6845
+  }
+  mem.w8(t + 0xa, mem.u8(t + 0xa) | 1); // [WF] MAIN 0x1E6849..0x1E6856
+  mem.w16(t + 0x20, p - mem.g.x22013e); // [WF] MAIN 0x1E684C..0x1E6859
+  mem.w8(p + 0x1a, 0x20); // [WF] MAIN 0x1E685E
+  stop1E4280(mem, p); // [WF] MAIN 0x1E6862
+}
+
+// 0x1EE160(ped): unlink the held item +0x44 from the carried chain (head +0x3A when its back
+// link +0x1E is the ped), clear its links and carried bit; +0x46 = 0, +0x44 = 0.
+// DD 0x1F1120 is the same code.
+export function drop1EE160(mem, p) {
+  const bx = mem.u16(p + 0x44); // [WF] MAIN 0x1EE166
+  if (bx !== 0) { // [WF] MAIN 0x1EE16A..0x1EE16D
+    const t = mem.g.x22013e + bx; // [WF] MAIN 0x1EE173..0x1EE178
+    const owner = mem.g.x22013e + mem.u16(t + 0x1e); // [WF] MAIN 0x1EE17D..0x1EE183
+    const next = mem.u16(t + 0x1c);
+    if (p === owner) { // [WF] MAIN 0x1EE189..0x1EE18B: first in the chain
+      if (next !== 0) mem.w16(mem.g.x22013e + next + 0x1e, mem.u16(t + 0x1e)); // [WF] MAIN 0x1EE18D..0x1EE1A5
+      mem.w16(p + 0x3a, mem.u16(t + 0x1c)); // [WF] MAIN 0x1EE1A9..0x1EE1AD
+    } else {
+      mem.w16(owner + 0x1c, next); // [WF] MAIN 0x1EE1B3..0x1EE1B7
+      if (next !== 0) mem.w16(mem.g.x22013e + next + 0x1e, mem.u16(t + 0x1e)); // [WF] MAIN 0x1EE1BB..0x1EE1CF
+    }
+    mem.w16(t + 0x1e, 0); // [WF] MAIN 0x1EE1D3
+    mem.w16(t + 0x1c, 0); // [WF] MAIN 0x1EE1D9
+    mem.w16(t + 0x20, 0); // [WF] MAIN 0x1EE1E2
+    mem.w8(t + 0xa, mem.u8(t + 0xa) & 0xfe); // [WF] MAIN 0x1EE1DF..0x1EE1EB
+  }
+  mem.w8(p + 0x46, 0); // [WF] MAIN 0x1EE1EE
+  mem.w16(p + 0x44, 0); // [WF] MAIN 0x1EE1F2
+}
+
+// 0x1E7150 (state 28): auto-fire. With a held weapon (DD: of non-zero class), swap an empty
+// one (0x1EE3C0; stop when there is none other), then aim at the first ped of another group
+// that a shot reaches (0x1E5700, range = 0x1E4090(type range / 256) * 256 kept in word
+// [0x21215E]); frame; stop when +0x42 is 0, count it down; the order.
+function autofire1E7150(mem, ctx, p) {
+  mem.w8(p + 0x54, 0); // [WF] MAIN 0x1E715A
+  const edi = ipaRatio(mem, p, 0x4d, 0x4c, 0x64); // [WF] MAIN 0x1E7157..0x1E7166 (0x1E40F0(ped, 0x64))
+  const dx = mem.u16(p + 0x44); // [WF] MAIN 0x1E7168
+  mem.w8(p + 0x46, 0); // [WF] MAIN 0x1E716C
+  if (dx !== 0) aim: { // [WF] MAIN 0x1E7170..0x1E7173
+    const w = mem.g.x22013e + dx; // [WF] MAIN 0x1E7179..0x1E717E (ESI: the weapon held on entry)
+    if (ctx.data.build.id === "dd" && weaponClassOf(ctx, mem.u8(w + 0x19)) === 0) break aim; // [WF] DD 0x1EA014..0x1EA020
+    if (mem.s16(w + 0x14) < 0) { // [WF] MAIN 0x1E7184..0x1E7189
+      const ax = pickWeapon1EE3C0(mem, ctx, p, 0) & 0xffff; // [WF] MAIN 0x1E718B..0x1E7193
+      if (ax === mem.u16(p + 0x44)) stop1E4280(mem, p); // [WF] MAIN 0x1E719A..0x1E71A0
+      else mem.w16(p + 0x44, ax); // [WF] MAIN 0x1E71AA
+    }
+    const r = ipaRatio(mem, p, 0x51, 0x50, weaponRange(ctx, mem.u8(w + 0x19)) >> 8); // [WF] MAIN 0x1E71AE..0x1E71D6 (0x1E4090; non-negative /256)
+    const range = (r << 8) & 0xffff; // [WF] MAIN 0x1E71DB / 0x1E71E1 word [0x21215E]
+    ctx.data.setU8(ctx.data.g.x21215e, range); ctx.data.setU8(ctx.data.g.x21215e + 1, range >> 8); // [WF] MAIN 0x1E71E1; DD 0x1EA07E (0x21ABB4)
+    const t = find1E5700(mem, ctx, p, s16(range), s16(edi)); // [WF] MAIN 0x1E71E7..0x1E71F4
+    if (t !== 0) aim1E5EF0(mem, ctx, p, mem.s16(t + 4), mem.s16(t + 6), s16(mem.u16(t + 8) + 0x80)); // [WF] MAIN 0x1E71FC..0x1E7219
+  }
+  frame1DD2C0(mem, ctx, p); // [WF] MAIN 0x1E7221..0x1E7222
+  if (mem.u16(p + 0x42) === 0) stop1E4280(mem, p); // [WF] MAIN 0x1E7227..0x1E7234
+  mem.w16(p + 0x42, mem.u16(p + 0x42) - 1); // [WF] MAIN 0x1E723C..0x1E7242
+  mem.w8(p + 0x19, order1E4630(mem, ctx, p)); // [WF] MAIN 0x1E7246..0x1E724E
+}
+
+// 0x1E5700(ped, range, ipa): the first live armed ped (or agent) of another group of eight,
+// not led (+0x20) and not dying (+0xA & 0x109; DD 0x4109), that a shot reaches (0x1E4EE0);
+// 0 when ipa <= 0. DD 0x1E8520 searches only on the passes where (ped index & 3) equals
+// the level block's word +4 & 3.
+function find1E5700(mem, ctx, p, range, ipa) {
+  if (s16(ipa) <= 0) return 0; // [WF] MAIN 0x1E5708..0x1E570E
+  const dd = ctx.data.build.id === "dd";
+  if (dd && (idiv(p - mem.g.x220140, PED_STRIDE) & 3) !== (mem.u16(mem.base + 4) & 3)) return 0; // [WF] DD 0x1E8536..0x1E8561
+  const di = (Math.trunc(((p - mem.g.x22013e) & 0xffff) / PED_STRIDE) & ~7) & 0xffff; // [WF] MAIN 0x1E5714..0x1E5738 (DIV; AND AL,0xF8)
+  const end = ctx.g.pedEnd; // [WF] MAIN 0x1E5732 / 0x1E578E [0x214B10]
+  let si = 0;
+  for (let b = mem.g.x220140; (b >>> 0) < (end >>> 0); b += PED_STRIDE, si = (si + 1) & 0xffff) { // [WF] MAIN 0x1E573A..0x1E579A
+    if (si >= di && si < di + 8) continue; // [WF] MAIN 0x1E5742..0x1E5756 (own group)
+    if (mem.u8(b + 0x18) !== 1) continue; // [WF] MAIN 0x1E5758
+    if (mem.u16(b + 0x44) === 0 && !(mem.u8(b + 0x1c) & 2)) continue; // [WF] MAIN 0x1E575E..0x1E5769
+    if (mem.u16(b + 0xa) & (dd ? 0x4109 : 0x109)) continue; // [WF] MAIN 0x1E576B; DD 0x1E85BD
+    if (mem.u16(b + 0x20) !== 0) continue; // [WF] MAIN 0x1E5773
+    if (los1E4EE0(mem, ctx, p, b, s16(range)) === b) return b; // [WF] MAIN 0x1E577A..0x1E578C
+  }
+  return 0; // [WF] MAIN 0x1E579C
+}
+
+// 0x1E73A0 (state 30): follow the leader +0x20 (persuaded). A dead leader frees the ped;
+// a leader in a vehicle is followed into it (state 5, resume 6); an unarmed follower walks
+// to a loaded weapon lying in its cell (state 5, resume 9), or drops an empty held one;
+// a led leader hands the ped to its own leader. Otherwise copy the leader's IPA levels and
+// weapon choice and steer towards its target, around peds of the same team (0x1C93D0).
+function follower1E73A0(mem, ctx, p) {
+  const g = ctx.g;
+  const dd = ctx.data.build.id === "dd";
+  const dx = mem.u16(p + 0x20); // [WF] MAIN 0x1E73A7
+  if (dx === 0) { // [WF] MAIN 0x1E73AB..0x1E73AE -> 0x1E768A (return)
+    if (dd) { mem.w8(p + 0x58, 0x1e); mem.w8(p + 0xa, mem.u8(p + 0xa) & 0xf7); stop1E4280(mem, p); } // [WF] DD 0x1EA548..0x1EA556
+    return;
+  }
+  let L = mem.g.x22013e + dx; // [WF] MAIN 0x1E73B4..0x1E73B9 (ESI)
+  if (mem.u8(L + 0xb) & 1) { // [WF] MAIN 0x1E73BF..0x1E73C3: the leader is dead
+    mem.w16(p + 0x20, 0); // [WF] MAIN 0x1E73C5
+    mem.w8(p + 0x58, 0x1e); // [WF] MAIN 0x1E73CE
+    mem.w8(p + 0xa, mem.u8(p + 0xa) & 0xf7); // [WF] MAIN 0x1E73CB..0x1E73D6
+    return stop1E4280(mem, p); // [WF] MAIN 0x1E73D9
+  }
+  for (let v = mem.u16(L + 0x24); v !== 0;) { // [WF] MAIN 0x1E73E3..0x1E7417
+    const t = mem.g.x22013e + v; // [WF] MAIN 0x1E73F1..0x1E73F6
+    if (mem.u8(t + 0x18) === 2) { // [WF] MAIN 0x1E73FB..0x1E73FF
+      mem.w8(p + 0x19, 5); mem.w8(p + 0x58, 6); mem.w16(p + 0x2c, v); // [WF] MAIN 0x1E7401..0x1E7409
+      return;
+    }
+    L = t; // [WF] MAIN 0x1E7411
+    v = mem.u16(t + 0x24); // [WF] MAIN 0x1E7413
+  }
+  const cx = mem.u16(p + 0x3a); // [WF] MAIN 0x1E7419
+  if (cx === 0) { // [WF] MAIN 0x1E741D..0x1E7420
+    const cell = ((mem.u16(p + 6) & 0x7f00) >> 1) | ((mem.s16(p + 4) >> 8) & 0x7f); // [WF] MAIN 0x1E7426..0x1E743E
+    for (let ax = mem.u16(mem.g.x21813e + 2 * cell); ax !== 0;) { // [WF] MAIN 0x1E7440..0x1E744B / 0x1E748C..0x1E7492
+      const t = mem.g.x22013e + ax; // [WF] MAIN 0x1E7451..0x1E7456
+      if (mem.u8(t + 0x18) === 4 && mem.s16(t + 0x14) > 0 && mem.u16(t + 0x1e) === 0 && mem.u16(t + 8) === mem.u16(p + 8)) { // [WF] MAIN 0x1E745B..0x1E7477
+        if (dd && weaponClassOf(ctx, mem.u8(t + 0x19)) === 0) break; // [WF] DD 0x1EA319..0x1EA325 (-> 0x1EA362)
+        mem.w8(p + 0x19, 5); mem.w8(p + 0x58, 9); mem.w16(p + 0x2c, ax); // [WF] MAIN 0x1E7479..0x1E7486
+        break; // [WF] MAIN 0x1E748A
+      }
+      ax = mem.u16(t); // [WF] MAIN 0x1E748C
+    }
+  } else if (mem.s16(mem.g.x22013e + cx + 0x14) < 0) { // [WF] MAIN 0x1E7496..0x1E74A5
+    mem.w16(p + 0x44, cx); // [WF] MAIN 0x1E74A8
+    drop1EE160(mem, p); // [WF] MAIN 0x1E74A7..0x1E74AC
+  }
+  const top = mem.u16(L + 0x20); // [WF] MAIN 0x1E74B4
+  if (top !== 0) { mem.w16(p + 0x20, top); return; } // [WF] MAIN 0x1E74B8..0x1E74BD
+  let width = s16(ipaRatio(mem, L, 0x51, 0x50, 0xc0)) + 0x40; // [WF] MAIN 0x1E74C5..0x1E74D3 (0x1E4090(leader, 0xC0))
+  if (width < 0x10) width = 0x10; // [WF] MAIN 0x1E74D9..0x1E74DE
+  copyLeader(mem, ctx, p, L); // [WF] MAIN 0x1E74E3..0x1E750E
+  mem.w8(p + 0x54, speed1E41B0(mem, ctx, p, mem.u8(p + 0x55))); // [WF] MAIN 0x1E7512..0x1E751F
+  mem.w16(p + 0x2e, mem.u16(L + 0x2e)); // [WF] MAIN 0x1E7522..0x1E7526
+  mem.w16(p + 0x30, mem.u16(L + 0x30)); // [WF] MAIN 0x1E752D..0x1E7536
+  const dir = mem.u8(p + 0x1a), sp = mem.u8(p + 0x54); // [WF] MAIN 0x1E7546 / 0x1E7555
+  const y = s16(s16(g.g214B5A) + (Math.imul(sinT(ctx, dir), sp) >> 8)); // [WF] MAIN 0x1E754D..0x1E7567
+  const x = s16(s16(g.g214B58) + (Math.imul(cosT(ctx, dir), sp) >> 8)); // [WF] MAIN 0x1E756B..0x1E7584
+  const t = probe1C93D0(mem, p, x, y, s16(g.g214B5C), s16(width), s16(width), 0x80); // [WF] MAIN 0x1E7531..0x1E7587
+  let al;
+  if (t !== 0) { // [WF] MAIN 0x1E758F..0x1E7591: a team-mate ahead
+    const tdy = s16(mem.u16(t + 6) - mem.u16(p + 6)), tdx = s16(mem.u16(t + 4) - mem.u16(p + 4)); // [WF] MAIN 0x1E7593..0x1E75AB
+    al = (dir1DD490(ctx, tdx, tdy) - mem.u8(p + 0x1a)) & 0xff; // [WF] MAIN 0x1E75AD..0x1E75B8
+  } else {
+    al = (mem.u8(p + 0x1a) - dir1DD490(ctx, s16(mem.u16(p + 0x2e) - mem.u16(p + 4)), s16(mem.u16(p + 0x30) - mem.u16(p + 6)))) & 0xff; // [WF] MAIN 0x1E75BC..0x1E75DF
+  }
+  const sal = s8(al);
+  if (sal < 0) mem.w8(p + 0x1a, sal >= -0x10 ? mem.u8(p + 0x1a) - sal : mem.u8(p + 0x1a) + 0x10); // [WF] MAIN 0x1E75E1..0x1E75F6
+  else if (sal > 0) mem.w8(p + 0x1a, sal <= 0x10 ? mem.u8(p + 0x1a) + sal : mem.u8(p + 0x1a) - 0x10); // [WF] MAIN 0x1E75F8..0x1E7603
+  move1DD3C0(ctx, mem.u8(p + 0x54), mem.u8(p + 0x1a)); // [WF] MAIN 0x1E7607..0x1E761D
+  if (step1E3CA0(mem, ctx, p) & 0xffff) { // [WF] MAIN 0x1E7625..0x1E7631
+    const d = s8(dir1DD490(ctx, s16(mem.u16(p + 0x2e) - mem.u16(p + 4)), s16(mem.u16(p + 0x30) - mem.u16(p + 6))) - mem.u8(p + 0x1a)); // [WF] MAIN 0x1E7633..0x1E7653
+    path1E47E0(mem, ctx, p, d > -0x10 && d < 0x10 ? 0x1f4 : 0x14); // [WF] MAIN 0x1E7659..0x1E766D
+  }
+  mem.w8(p + 0x19, order1E4630(mem, ctx, p)); // [WF] MAIN 0x1E7675..0x1E767F
+  frame1DD2C0(mem, ctx, p); // [WF] MAIN 0x1E7682
+}
+
+// MAIN 0x1E74E3..0x1E750E / 0x1E69D9..0x1E6A04 (inlined twice): take the leader's IPA
+// levels (+0x49/+0x4D/+0x51) and, if the leader holds a weapon of non-zero class, the
+// follower's own best weapon (0x1EE3C0); else none.
+function copyLeader(mem, ctx, p, L) {
+  mem.w8(p + 0x49, mem.u8(L + 0x49)); // [WF] MAIN 0x1E74E3..0x1E74E6
+  mem.w8(p + 0x4d, mem.u8(L + 0x4d)); // [WF] MAIN 0x1E74E9..0x1E74EC
+  mem.w8(p + 0x51, mem.u8(L + 0x51)); // [WF] MAIN 0x1E74EF..0x1E74F3
+  const cls = weaponClass1EE100(ctx, mem, L) & 0xffff; // [WF] MAIN 0x1E74F6..0x1E7501
+  mem.w16(p + 0x44, cls !== 0 ? pickWeapon1EE3C0(mem, ctx, p, 0) : 0); // [WF] MAIN 0x1E7503..0x1E750E (AX = 0 without)
+}
+
+// 0x1C93D0(e, x, y, z, w, h, d): the first live ped (not e, +0xA/+0xB bit 0 clear) of e's
+// team (same leader +0x20, led by e, or e's leader) whose position lies in the box
+// [x -+ w/2] x [y -+ h/2] x [z, z + d], searched in the 2x2 grid cells from (x - w/2 - 0x80,
+// y - h/2 - 0x80); 0 if none or when that y is <= 0. DD 0x1CAC10 is the same code.
+export function probe1C93D0(mem, e, x, y, z, w, h, d) {
+  x = s16(x); y = s16(y); z = s16(z); d = s16(d);
+  const hh = Math.trunc(s16(h) / 2), hw = Math.trunc(s16(w) / 2); // [WF] MAIN 0x1C93DB..0x1C93E7 / 0x1C93FB..0x1C9409
+  const y0 = (y - hh - 0x80) | 0; // [WF] MAIN 0x1C93E9..0x1C93F0
+  if (y0 <= 0) return 0; // [WF] MAIN 0x1C93F3..0x1C93F5
+  const x0 = (x - hw - 0x80) | 0; // [WF] MAIN 0x1C940B..0x1C9412
+  let row = mem.g.x21813e + 2 * (((y0 & 0x7f00) >> 1) | ((x0 >> 8) & 0x7f)); // [WF] MAIN 0x1C9415..0x1C942E
+  const self = (e - mem.g.x22013e) & 0xffff; // [WF] MAIN 0x1C9431..0x1C943E
+  for (let di = 0; di < 2; di++, row += 0x100) { // [WF] MAIN 0x1C9442 / 0x1C9565..0x1C957B (+0xFC after two +2)
+    for (let bx = 0; bx < 2; bx++) { // [WF] MAIN 0x1C9444 / 0x1C9549..0x1C955F
+      let ax = mem.u16(row + 2 * bx), n = 0; // [WF] MAIN 0x1C9448..0x1C9450
+      while (ax !== 0) { // [WF] MAIN 0x1C9454 / 0x1C9540
+        const t = mem.g.x22013e + ax; // [WF] MAIN 0x1C945D..0x1C9462
+        if (t !== e && mem.u8(t + 0x18) === 1 && !(mem.u8(t + 0xb) & 1) && !(mem.u8(t + 0xa) & 1)) { // [WF] MAIN 0x1C9468..0x1C9488
+          const tx = mem.s16(t + 4), ty = mem.s16(t + 6), tz = mem.s16(t + 8);
+          if (tx - hw <= x + hw && x - hw <= tx + hw && ty - hh <= y + hh && y - hh <= ty + hh && // [WF] MAIN 0x1C948E..0x1C94E8 (JG skips)
+            z + d >= tz && z <= tz + d) { // [WF] MAIN 0x1C94EA..0x1C9503
+            const ea = mem.u16(e + 0x20), ta = mem.u16(t + 0x20); // [WF] MAIN 0x1C9505..0x1C9509
+            if (ea === ta || ta === self || ((t - mem.g.x22013e) & 0xffff) === ea) return t; // [WF] MAIN 0x1C950D..0x1C952B
+          }
+        }
+        n++; // [WF] MAIN 0x1C952D..0x1C9531
+        ax = mem.u16(t); // [WF] MAIN 0x1C9532
+        if ((n & 0xffff) >= 0x400) break; // [WF] MAIN 0x1C9539..0x1C953E
+      }
+    }
+  }
+  return 0; // [WF] MAIN 0x1C9581
+}
+
+// 0x1E7886..0x1E79D8: flee from a threat inside a vehicle: follow its +0x24 chain to the
+// vehicle (type 2); run when within 0x80, shoot at it when 0x1E50F0 reaches it, else keep
+// walking towards it from 0x300 on. DD 0x1EA769: the chain walk also moves the threat to the
+// last ped on it, and a hit on a threat with +0xB & 0x40 ends the pass instead.
+function fleeVehicle1E7886(mem, ctx, p, t, ebp) {
+  const dd = ctx.data.build.id === "dd";
+  let v = 0;
+  for (let dx = mem.u16(t + 0x24); ;) { // [WF] MAIN 0x1E7886..0x1E78A8
+    if (dx === 0) throw new Unported(0x1e78aa, "vehicle chain ends without a vehicle: the original reads its caller's EDI");
+    const e = mem.g.x22013e + dx; // [WF] MAIN 0x1E788B..0x1E7890
+    const cl = mem.u8(e + 0x18); // [WF] MAIN 0x1E7895
+    if (cl === 1) { if (dd) t = e; dx = mem.u16(e + 0x24); continue; } // [WF] MAIN 0x1E7898..0x1E78A1; DD 0x1EA780 (ESI = EAX)
+    if (cl !== 2) throw new Unported(0x1e78a6, "vehicle chain link of another type: the original loops forever"); // [WF] MAIN 0x1E78A3..0x1E78A6
+    v = e; // [WF] MAIN 0x1E78A8
+    break;
+  }
+  const d = dist1CB540(ctx.exe, s16(mem.u16(v + 4) - mem.u16(p + 4)), s16(mem.u16(v + 6) - mem.u16(p + 6))) & 0xffff; // [WF] MAIN 0x1E78AA..0x1E78C5 (ESI)
+  if (d < 0x80) { // [WF] MAIN 0x1E78CA..0x1E78CE (JAE)
+    mem.w8(p + 0x54, speed1E41B0(mem, ctx, p, mem.u8(p + 0x55))); // [WF] MAIN 0x1E78D0..0x1E78DD
+    move1DD3C0(ctx, mem.u8(p + 0x54), (mem.u8(p + 0x1a) + 0x80) & 0xff); // [WF] MAIN 0x1E78E0..0x1E78FF
+    step1E3CA0(mem, ctx, p); // [WF] MAIN 0x1E7907..0x1E7908 (result unused)
+    return fleeTail1E7B1F(mem, ctx, p, true); // [WF] MAIN 0x1E7910 -> 0x1E7B1F
+  }
+  const range = s16(ipaRatio(mem, p, 0x51, 0x50, weaponRange(ctx, mem.u8(ebp + 0x19)))); // [WF] MAIN 0x1E7915..0x1E7932 (0x1E4090; CWDE)
+  if (los1E50F0(mem, ctx, p, v, range) === v) { // [WF] MAIN 0x1E7933..0x1E7940
+    if (dd && mem.u8(t + 0xb) & 0x40) return; // [WF] DD 0x1EA829..0x1EA82D
+    aim1E5EF0(mem, ctx, p, mem.s16(v + 4), mem.s16(v + 6), s16(mem.u16(v + 8) + 0x80)); // [WF] MAIN 0x1E7942..0x1E7958
+    const a = ipaRatio(mem, p, 0x49, 0x48, 0x32); // [WF] MAIN 0x1E7960..0x1E7963 (0x1E4150(ped, 0x32))
+    mem.w8(p + 0x58, 0xd); // [WF] MAIN 0x1E796D
+    mem.w16(p + 0x2c, 0x32 - a); // [WF] MAIN 0x1E7968..0x1E7976
+    return; // [WF] MAIN 0x1E797A..0x1E797E
+  }
+  if (d < 0x300) return fleeTail1E7B1F(mem, ctx, p, false); // [WF] MAIN 0x1E797F..0x1E7984 -> 0x1E7B28
+  mem.w8(p + 0x54, speed1E41B0(mem, ctx, p, mem.u8(p + 0x55))); // [WF] MAIN 0x1E798A..0x1E7997
+  move1DD3C0(ctx, mem.u8(p + 0x54), mem.u8(p + 0x1a)); // [WF] MAIN 0x1E799A..0x1E79B3
+  if (step1E3CA0(mem, ctx, p) & 0xffff) side1E4700(mem, ctx, p, 0xa); // [WF] MAIN 0x1E79BB..0x1E79D0
+  return fleeTail1E7B1F(mem, ctx, p, true); // [WF] MAIN 0x1E79D8 -> 0x1E7B1F
+}
+
+// ================================== script commands 7 / 11: mission lost / won (drafts/peds-static)
+// MAIN data object through ctx.data (byte access at original addresses).
+const d16 = (ctx, a) => ctx.data.u8(a) | (ctx.data.u8(a + 1) << 8);
+const d32 = (ctx, a) => (d16(ctx, a) | (d16(ctx, a + 2) << 16)) >>> 0;
+const setD = (ctx, a, v, n) => { for (let i = 0; i < n; i++) ctx.data.setU8(a + i, (v >>> (8 * i)) & 0xff); };
+// 0x1EC810(id, volume): sound queue 0x215C1C + 2*id (as objects.js / objectives.js).
+function sound1EC810(ctx, id, vol) {
+  if (!ctx.outside) throw new Unported(0x1ec810, "0x1EC810 sound needs ctx.outside");
+  if (!ctx.outside.soundEnabled(id)) return; // [WF] MAIN 0x1EC81D..0x1EC82B byte [[0x209380]+id*32+0x1E]
+  const q = ctx.outside.soundQueue;
+  if (q[id * 2] && !(vol > q[id * 2 + 1])) return; // [WF] MAIN 0x1EC82F..0x1EC83E
+  q[id * 2 + 1] = vol; // [WF] MAIN 0x1EC842 / 0x1EC852
+  q[id * 2] = 1; // [WF] MAIN 0x1EC848 / 0x1EC858
+}
+// The in-pass tick read [0x214B08] is an environment input (ctx.tickAt, as in objectives.js).
+const tick = (ctx, at) => ctx.tickAt?.(at) ?? d32(ctx, ctx.data.g.x214b08);
+// 0x1C44F0: mission lost (once): [0x214B2C] |= 4, end timer/music gate, sound 0x18 (DD 0x1C5D50 same code).
+function lose1C44F0(ctx) {
+  const D = ctx.data, g = D.g;
+  const ah = D.u8(g.x214b2c); // [WF] MAIN 0x1C44F0
+  if (ah & 6) return; // [WF] MAIN 0x1C44F6..0x1C44F9
+  setD(ctx, g.x20935c, 0x10, 2); // [WF] MAIN 0x1C44FB
+  D.setU8(g.x214b2c, ah | 4); // [WF] MAIN 0x1C4504..0x1C450B
+  setD(ctx, g.x21037c, tick(ctx, 0x1c4513), 4); // [WF] MAIN 0x1C4513..0x1C451D
+  setD(ctx, g.x210384, 1, 4); // [WF] MAIN 0x1C4518 / 0x1C4522
+  sound1EC810(ctx, 0x18, 0x7f); // [WF] MAIN 0x1C4509..0x1C4528
+}
+// 0x1C4540: mission won (once): panel lines (0x1E0310), [0x214B2C] |= 2, end timer/music gate,
+// sound 0x17. DD 0x1C5DA0 makes the same writes (0x1E30E0 = base 0x1E0310 with the network flag clear).
+function win1C4540(ctx) {
+  const D = ctx.data, g = D.g;
+  if (D.u8(g.x214b2c) & 6) return; // [WF] MAIN 0x1C4540..0x1C4547
+  if (D.build.id === "dd" && D.u8(g.x214b75) !== 0) throw new Unported(0x1e30eb, "DD mission won with the network flag (0x1E30E0 network texts)"); // [WF] DD 0x1E30E2..0x1E30E9
+  run1E0310({ g, u8: D.u8, setU8: D.setU8, offset: (a) => a, view: { getUint32: (a) => d32(ctx, a) } }); // [WF] MAIN 0x1C4549
+  setD(ctx, g.x20935c, 0x10, 2); // [WF] MAIN 0x1C454E
+  D.setU8(g.x214b2c, D.u8(g.x214b2c) | 2); // [WF] MAIN 0x1C4557
+  setD(ctx, g.x21037c, tick(ctx, 0x1c4560), 4); // [WF] MAIN 0x1C4560..0x1C4567
+  sound1EC810(ctx, 0x17, 0x7f); // [WF] MAIN 0x1C455E..0x1C456C
+  setD(ctx, g.x210384, 1, 4); // [WF] MAIN 0x1C4571..0x1C4579
 }

@@ -1,4 +1,8 @@
 {
+ "x21215e": {
+  "to": "0x21abb4",
+  "why": "[WF] auto-fire range word: base 0x1E71E1 mov [0x21215E],ax / 0x1E71EB movsx eax,[0x21215E] align with DD 0x1EA07E mov [0x21ABB4],ax / 0x1EA088 movsx eax,[0x21ABB4] (0x1E7150 = DD 0x1E9FE0); the only two operand sites in each build (byte search); not adjacent to x21215c (DD 0x21ABBA)"
+ },
  "x2122c6": {
   "to": "0x21ad22",
   "why": "[WF] key-state array (scancode-indexed) 0x2122B4 -> 0x21AD10 (+0x8A5C, as b5..b9/cd/d0/d4/f8); DD 0x1E4570..0x1E4582 tests 0x21AD23, 0x21AD22, 0x21AD2F where base 0x1E16D7..0x1E16E9 tests 0x2122C7, 0x2122C6, 0x2122D3 (scancodes 0x13, 0x12, 0x1F); the 2/2 vote was misaligned by DD's inserted test"

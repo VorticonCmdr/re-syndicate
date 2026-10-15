@@ -7,9 +7,11 @@
 // Writes: +0x04/+0x06/+0x08 and grid links (via 0x1DD560 when a driver ref
 // +0x20 is set), +0x0A, +0x0C, +0x10, +0x12, +0x14, +0x19, +0x1A; outside the
 // block: words [0x214B58]/[0x214B5A]/[0x214B5C] (scratch position).
-// RNG: none in this function or the callees ported here. Not ported (raise
-// Unported when reached; none is reached in idle mission-1 passes): 0x1C68B0,
-// 0x1D9420, 0x1ED560 and 0x1E64B0 (occupants of a wrecked vehicle).
+// RNG: none in this function or the callees ported here. All callees are ported
+// (0x1C68B0 in area.js still throws for some object states). DD 0x1F0880 is the same
+// code with the same table layout (0x1F07C4 = 0x1ED808 + 0x2FC0 per entry); its
+// callees DD 0x1F04E0 / 0x1F0530 / 0x1F05D0 / 0x1F0660 / 0x1E9380 / 0x1DB8C0 are
+// identical, DD 0x1F0730 (0x1ED760) differs only in the player stride ([WF] fdiff).
 import { Unported, s16, quad, oct, half } from "./mem.js";
 import { advanceFrame, setAnim, placeRecord } from "./anim.js";
 import { area1C68B0 } from "./area.js";
@@ -75,8 +77,8 @@ function exit1E64B0(m, p) {
   stop1E4280(m, p); // [WF] MAIN 0x1E6566
 }
 
-// [WF] MAIN 0x1ED510 ejectOccupants(v): for each ped in the chain +0x1C/+0x22
-// it calls 0x1E64B0 (unported), so it is ported only for an empty vehicle.
+// [WF] MAIN 0x1ED510 ejectOccupants(v): each ped in the chain +0x1C/+0x22 leaves
+// the vehicle (0x1E64B0) and is set burning (state 0x14) by the vehicle's killer +0x16.
 function ejectOccupants(m, v) {
   let bx = m.u16(v + 0x1c); // [WF] MAIN 0x1ED516 (drafts/missions)
   while (bx !== 0) { // [WF] MAIN 0x1ED51A / 0x1ED54D
