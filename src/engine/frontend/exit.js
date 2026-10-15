@@ -290,7 +290,8 @@ function reload1EC04F(m, ctx) {
 // (mscrenup), e.g. the ESC release after an abort.
 // Also the F10 path from the mission exit (0x1C4333 -> 0x1C421C), which
 // reaches the prologue with [0x2095C0] as the mission left it.
-export function frontEndReentry(m, ctx, events = []) {
+// late: events that arrived after the entry FLIC's scancode reset (recorded input, providers `late`).
+export function frontEndReentry(m, ctx, events = [], late = []) {
   gate(m, 0x1ebfb0); // [WF] build verdict (verdicts.js): campaign re-entry case of the 0x1EB630 prologue
   // 0x1C421C CALL 0x1EB630: the prologue (asset loads, sprite fix-ups, buffer
   // pointers, latch clear, [0x20FE28] = 5) is title.js's, which stops with
@@ -321,6 +322,7 @@ export function frontEndReentry(m, ctx, events = []) {
     if (m.u8(m.g.x214b2c) & 0x10) { m.setU8(m.g.x2095c0, 0); state = 0; } // [WF] MAIN 0x1EB86B..0x1EB87E UNVERIFIED
   } else throw new Unported(at(m, 0x1eb78c, 0x1ee585), `front-end entry with [0x2095C0] = ${mode} after a mission`);
   for (const e of events) apply(m, e);
+  for (const e of late) apply(m, e);
   m.setU8(m.g.x214b6f, 0); // [WF] MAIN 0x1EB882..0x1EB884
   return state; // [WF] MAIN 0x1EB889..0x1EB88E PUSH state; CALL 0x1EBF20
 }

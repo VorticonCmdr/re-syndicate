@@ -1,0 +1,12 @@
+{
+ "poke": [
+  {
+   "seq": 7976,
+   "address": "0x20c89c",
+   "bytes": [
+    0
+   ],
+   "why": "declared test input of game/traces/dd-lose1 (coordinator): the selected-country byte DD 0x20C89C (g.x209060) set to 0 (Alaska) on the restarted world map, whose default selection had no BRIEF. Applied while parked at 7976.mapFrame: the next stop 7977 is the only map frame of the session whose EBX low byte changes (0x4C -> 0x1C) without input, i.e. the frame that ran with the poked selection; dumps 8112.. are the same for any stop from 7629 (last mouse release before it) to 8109 (checked by hand)"
+  }
+ ]
+}

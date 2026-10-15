@@ -96,6 +96,13 @@ export async function menuInputs(dir) {
     // after that iteration's latch checks: consumed one frame later.
     if (a.name === b.name && /Frame$/.test(a.name) && post[T(0x214b6f) - DATA] === 1)
       for (const r of log.slice(a.seq + 1, b.seq)) if (r.name === "mouse" && r.event.mask & 2) out.late.push(r.seq);
+  }
+  // Key timing in mission and re-entry segments (environment): over every pair of consecutive
+  // dumps, also past the first front-end exit (the extractor above stops there).
+  for (let k = 0; k + 1 < dumps.length; k++) {
+    const a = dumps[k], b = dumps[k + 1];
+    if (adhoc(a) || adhoc(b)) continue;
+    const post = ["exitTail", "campaign"].includes(a.name) && b.name === "enterScreen" ? await rd(b) : null;
     // An ESC make between two pass stops arrived after that pass's objective check (0x1C46BB: ESC
     // sets [0x214B2C] bit 3 and clears bit 0, so the loop test right after the tail would have left
     // the mission); the recording continues with the next pass, so the ESC is seen one pass later
@@ -103,6 +110,15 @@ export async function menuInputs(dir) {
     // starts the release spin that ends the mission; dd-win1 125). Applied after the tail (runtime.js passStep).
     if (a.name === "pass0" && b.name === "pass0")
       for (const r of log.slice(a.seq + 1, b.seq)) if (r.name === "key" && [0x01, 0x39].includes(r.eax & 0xff)) out.late.push(r.seq);
+    // Front-end re-entry after a mission (exitTail or campaign -> enterScreen): the entry FLIC
+    // (0x1F0588 -> 0x1F059A) resets the scancode byte [0x2093AE] to 0x80. A dump that holds the last
+    // recorded key's scancode instead shows that the keys arrived after that reset (dd-lose1 8293..8295,
+    // F10 up/down/up); they are applied after the FLIC (exit.js frontEndReentry `late`).
+    if (["exitTail", "campaign"].includes(a.name) && b.name === "enterScreen") {
+      const keys = log.slice(a.seq + 1, b.seq).filter((r) => r.name === "key");
+      const sc = post[T(0x2093ae) - DATA];
+      if (keys.length && sc !== 0x80 && sc === (keys.at(-1).eax & 0xff)) for (const r of keys) out.late.push(r.seq);
+    }
     // A pass that leaves the mission in its tail (next stop missionExit) with an ESC/SPACE release
     // whose make came in an earlier pass: the key was down at the objective check (else 0x1C4E14 would
     // not have ended the mission), so the release arrived during the 0x1C4E28 spin (dd-win1 127).

@@ -730,7 +730,9 @@ export class Game {
     ctx.brackets = et;
     X.missionExitTail(m, ctx); // 0x1C4319 -> 0x1C432C
     this.sync("exitTail");
-    this.pending.push(...(this.take("exitTail").events ?? []));
+    const tail = this.take("exitTail");
+    this.pending.push(...(tail.events ?? []));
+    this.pendingLate = tail.late ?? []; // recorded: arrived after the re-entry FLIC's scancode reset (F10 path)
     const p = X.exitToPersist(m); // -> 0x1D8700
     if (p === null) return this.f10Reentry(); // F10 held: 0x1C4333 -> 0x1C421C
     this.sync("persist");
@@ -770,7 +772,8 @@ export class Game {
     this.setFrontEnv(env);
     const ev = [...this.pending.splice(0), ...(inp.events ?? [])];
     const mode = m.u8(m.g.x2095c0);
-    const state = X.frontEndReentry(m, this.ctx, ev);
+    const state = X.frontEndReentry(m, this.ctx, ev, [...(this.pendingLate ?? []), ...(inp.late ?? [])]);
+    this.pendingLate = [];
     this.sync("enterScreen");
     this.entry = "prologue"; // 0x1EB88E
     if (mode === 1 || mode === 2) this.queueFlic("data/mscrenup.dat", 5);

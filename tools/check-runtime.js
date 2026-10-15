@@ -73,7 +73,10 @@ const inputsArg = opt("--inputs", null);
 const fromSeqArg = opt("--from-seq", null); // start at a dumped enterScreen / pass0 / missionExit stop
 const fromDumpArg = opt("--from-dump", null); // start from a parked pass dump of another trace (the recording continues it)
 const mustDiffer = args.includes("--must-differ"); // negative control (e.g. --from-dump without its --poke): passes when a dump differs or the flow breaks
-const pokeArg = opt("--poke", null); // with --from-dump: test-input pokes ({ poke: [{ address, bytes }] }) applied to it
+const pokeArg = opt("--poke", null);
+// --poke-seq <file>: { poke: [{ seq, address, bytes, why }] } test input applied while parked at stop `seq`
+const pokeSeqArg = opt("--poke-seq", null);
+const seqPokes = pokeSeqArg ? JSON.parse(readFileSync(pokeSeqArg, "utf8")).poke : []; // with --from-dump: test-input pokes ({ poke: [{ address, bytes }] }) applied to it
 const dropArg = opt("--drop", null); // negative control: drop one input row (must differ or break the flow)
 const altEnv = args.includes("--alt-env"); // vary the environment inputs the recording does not contain (sensitivity control)
 const verbose = args.includes("--verbose");
@@ -333,6 +336,17 @@ class RecordedSession {
       if (b.name !== head) for (let i = 0; i < all.length; i++) if (isPressRow(all[i])) p = i + 1;
       return { events: all.slice(0, p).map(toEvent), late: all.slice(p).map(toEvent), final: false };
     }
+    // Pacer screens (map, brief, team, research) in recordings with the free-running loop heads: the
+    // free-loop model above applied to their frames. An iteration between two frame stops of the
+    // same screen stayed in the screen, so it did not see the events of its segment (`late`:
+    // applied after its body; dd-lose1 8151, the brief ACCEPT press handled one frame later).
+    // The flow check validates it; every recording stays exact with it (menu7, win1b, menu8,
+    // dd-menu1/2, dd-lose1).
+    const [pa] = this.pair();
+    if (kind === "frame" && this.free && pa.name === b.name && /Frame$/.test(b.name)) {
+      const all = rows.filter((r) => r.name === "key" || r.name === "mouse");
+      return { events: [], late: all.map(toEvent), final: true };
+    }
     const late = new Set(this.inputs.late ?? []), during = new Set(this.inputs.during ?? []);
     const phase = kind === "title" ? this.titlePhases(rows) : {};
     const events = [], lateEv = [], ail = [], seq = [];
@@ -389,6 +403,12 @@ async function run(label, dir, { startSeq = null, start = null, drop = null, sto
     let want;
     try { want = rec.advance(name); } catch (e) { flow ??= e.message; throw e; }
     if (!want) { skipped++; return; }
+    try { check(name, m, game, want); } finally {
+      // --poke-seq: declared test-input pokes made while parked at a stop (after its dump was taken)
+      for (const p of seqPokes) if (p.seq === want.seq) p.bytes.forEach((v, i) => m.setU8(Number(p.address) + i, v));
+    }
+  };
+  const check = (name, m, game, want) => {
     const s = stats.get(name) ?? { exact: 0, differing: 0, flow: 0 };
     stats.set(name, s);
     // 0x1EB8D7: EAX = the state the dispatcher switches on (MOV EAX,[ESP+4] at 0x1EB8CF)
