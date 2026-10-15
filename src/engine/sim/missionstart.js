@@ -356,11 +356,24 @@ function run1D9140(m, ctx, st) {
   if (m.i16(m.g.x233e64) < 0x12) m.setU16(m.g.x233e64, 0x12); // [WF] MAIN 0x1D926D / 0x1D92C8..0x1D92CE (signed)
   if (m.build.id === "dd") run1DB43D(m);
 }
+// DD 0x1DB590(x, y): free every thing linked in map cell (x, y): grid word level+6 + 2*(x + 128*y)
+// (0x2219BE), chain through each thing's +0 link (things at level+0x8006, 0x2299BE); the next link is
+// read before 0x1DFB40 (= base 0x1DD2A0 freeObject) unlinks it.
+function clearCell1DB590(m, x, y) {
+  const level = m.level;
+  let link = level.u16(6 + 2 * (s16(x) + (s16(y) << 7))); // [WF] DD 0x1DB591..0x1DB5A0
+  while (link !== 0) { // [WF] DD 0x1DB5A8 / 0x1DB5C3
+    const t = 0x8006 + link; // [WF] DD 0x1DB5AF..0x1DB5B2
+    link = level.u16(t); // [WF] DD 0x1DB5B8
+    freeObject(level, t); // [WF] DD 0x1DB5BB (0x1DFB40)
+  }
+}
 // DD 0x1DB43D..0x1DB4A3: the tail DD added to 0x1DB2F0 (base 0x1D9140 has none).
 function run1DB43D(m) {
   const mission = m.u16(m.g.x214b5e);
   // [WF] DD 0x1DB43D..0x1DB473: missions 8 and 0x1A free the objects on fixed map tiles (0x1DB590 -> 0x1DFB40)
-  if (mission === 8 || mission === 0x1a) throw new Unported(mission === 8 ? 0x1db447 : 0x1db469, `DD mission ${mission} tile clean-up 0x1DB590`);
+  if (mission === 8) { clearCell1DB590(m, 0x59, 0x41); clearCell1DB590(m, 0x52, 0x39); } // [WF] DD 0x1DB43D..0x1DB45C
+  if (mission === 0x1a) clearCell1DB590(m, 5, 0x47); // [WF] DD 0x1DB45F..0x1DB472
   m.setU16(m.dg.d20cba8, 0); // [WF] DD 0x1DB475..0x1DB47C
   m.setU16(m.dg.d20cbaa, 0); // [WF] DD 0x1DB482
   for (let w = m.g.x2296a0; w < m.g.x22dea0; w += 0x24) // [WF] DD 0x1DB477..0x1DB4A3 objects 0x232F20..0x237720, stride 0x24
