@@ -7,11 +7,11 @@
 // 0x1C5AE7 -> 0x1CDFB0 in the live mission loop and [PROVEN] by a breakpoint stop in a mission.
 export const BUILDS = {
   base: {
-    site: 0x1c428e, decoderRet: 0x1c4256, ail: 0x1ec953, mouse: 0x1df2c6, seq: 0x1efa5c,
+    site: 0x1c428e, decoderRet: 0x1c4256, ail: 0x1ec953, mouse: 0x1df2c6, key: 0x1dbcf9, seq: 0x1efa5c,
     pre: 0x1c4274, post: 0x1c4279, block: 0x218138, data: 0x204030, dataEnd: 0x234662, backPtr: 0x2093a0,
   },
   dd: {
-    site: 0x1c5aec, decoderRet: 0x1c5aaa, ail: 0x1ef903, mouse: 0x1e2096, seq: 0x1f2a3c,
+    site: 0x1c5aec, decoderRet: 0x1c5aaa, ail: 0x1ef903, mouse: 0x1e2096, key: 0x1de599, seq: 0x1f2a3c,
     pre: 0x1c5acd, post: 0x1c5ad2, block: 0x2219b8, data: 0x2078b0, dataEnd: 0x23dee2, backPtr: null,
   },
 };

@@ -86,7 +86,11 @@ await json("POST", "/debug/breakpoints", { type: "execute", segment: 0x158, offs
 // delivered after it within a pass are flagged `late` (the decoder did not see them this pass).
 const DECODER_RET = B.decoderRet;
 let afterDecoder = false;
-for (const offset of [...(world ? [PRE, POST] : []), ...points, AIL_STATUS, MOUSE_EVENT, SEQ_STATUS, DECODER_RET])
+// Keyboard ISR scancode store (base 0x1DBCF9 / DD 0x1DE599, EAX & 0xFF; [PROVEN] as in oracle-menu),
+// recorded per pass like the mouse events (late = after the pass-head decoder).
+const KEY_EVENT = B.key;
+let keys = [];
+for (const offset of [...(world ? [PRE, POST] : []), ...points, AIL_STATUS, MOUSE_EVENT, SEQ_STATUS, DECODER_RET, KEY_EVENT])
   await json("POST", "/debug/breakpoints", { type: "execute", segment: 0x158, offset });
 const dumpData = async () => new Uint8Array(await (await call("GET", `/memory/${DATA}/${DATA_END - DATA}`)).arrayBuffer());
 const rows = [];
@@ -106,6 +110,7 @@ for (let pass = 0; pass < Number(count); pass++) {
     if (!waited.satisfied) throw new Error(`No stop within 120 s after pass ${pass}`);
     status = { debugging: true, stop: waited };
     if (waited.linear_eip === DECODER_RET) afterDecoder = true;
+    if (waited.linear_eip === KEY_EVENT) keys.push({ key: waited.registers.eax & 0xff, ...(afterDecoder ? { late: true } : {}) });
     if (waited.linear_eip === AIL_STATUS) ail.push(waited.registers.eax);
     if (waited.linear_eip === SEQ_STATUS) seq.push(waited.registers.eax);
     if (waited.linear_eip === MOUSE_EVENT) {
@@ -145,9 +150,10 @@ for (let pass = 0; pass < Number(count); pass++) {
   const esp = status.stop?.registers?.esp ?? cpu.esp ?? cpu.registers?.esp;
   const OUT = B.id === "dd" ? 0x23e650 : 0x234dd0;
   const outside = [...new Uint8Array(await (await call("GET", `/memory/${OUT}/16`)).arrayBuffer())];
-  rows.push({ pass, esp, outside, ...(poked?.length ? { poke: poked.map((w) => ({ address: w.address, bytes: [...w.bytes] })) } : {}), stop: lastStop, rng: block[0] | (block[1] << 8), ebx, hash, ailStatus: ail, mouseEvents: mouse, ...(seq.length ? { seqStatus: seq } : {}) });
+  rows.push({ pass, esp, outside, ...(poked?.length ? { poke: poked.map((w) => ({ address: w.address, bytes: [...w.bytes] })) } : {}), stop: lastStop, rng: block[0] | (block[1] << 8), ebx, hash, ailStatus: ail, mouseEvents: mouse, ...(keys.length ? { keyEvents: keys } : {}), ...(seq.length ? { seqStatus: seq } : {}) });
   ail = [];
   mouse = [];
+  keys = [];
   afterDecoder = false; // a new pass: the next decoder call is still ahead
   seq = [];
   if (schedule[pass]) {

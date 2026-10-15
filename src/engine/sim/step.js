@@ -9,6 +9,7 @@ import { run1D9590, run1C9B40 } from "./orders.js";
 import { run1D95B0 } from "./net.js";
 import { run1E08B0, run1EC920 } from "./passhead.js";
 import { mouseEvent } from "./input.js";
+import { keyEvent } from "../frontend/title.js";
 import { drawWorld } from "./sprites.js";
 import { cursorPick } from "./cursor.js";
 import { run1CC840 } from "./pacer.js";
@@ -183,6 +184,7 @@ export function passTail(machine, ctx, options = {}) {
   // saw only after the pass-head command decoder returned (`late`, tools/oracle-trace.js) are
   // delivered at the end of the head instead: the interrupt arrived after the decoder ran.
   for (const event of options.mouse ?? []) if (!event.late) mouseEvent(machine, event);
+  for (const event of options.keys ?? []) if (!event.late) keyEvent(machine, event.key & 0xff); // INT 9 scancodes recorded this pass (oracle-trace keyEvents)
   // No data-region change: 0x203D1C, 0x1CF310, 0x1D1F40 ([PROVEN] segment effects).
   // Base syncs at the pacer call 0x1C428E, so the pacer opens the tail. DD syncs at its return
   // 0x1C5AEC: there it closes the head (pacerAtSync), and the tail starts at 0x1C5AEF.
@@ -223,6 +225,7 @@ export function passHead(machine, ctx, options = {}) {
   if (loop > 2) run1EC920(machine, { ...run, ail: options.ail }); // 0x1C4283
   run1C4040(machine, { ...ctx, ail: options.ail }); // 0x1C4288 mission music ([WF] drafts/ai2: song byte 0x20FC1C, mission-end wait [0x210384])
   for (const event of options.mouse ?? []) if (event.late) mouseEvent(machine, event); // interrupt after the decoder (see passTail)
+  for (const event of options.keys ?? []) if (event.late) keyEvent(machine, event.key & 0xff);
   pacerAtSync(machine, ctx);
 }
 

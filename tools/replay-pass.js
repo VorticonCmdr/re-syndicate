@@ -120,7 +120,7 @@ for (const dir of args) {
     };
     machine.view.setUint32(TICK - DATA_ADDRESS, tickAfter, true);
     try {
-      step(machine, ctx, { loop: rows[k + 1].ebx, prevLoop: rows[k].ebx, ail, mouse: rows[k + 1].mouseEvents ?? [] });
+      step(machine, ctx, { loop: rows[k + 1].ebx, prevLoop: rows[k].ebx, ail, mouse: rows[k + 1].mouseEvents ?? [], keys: rows[k + 1].keyEvents ?? [] });
     } catch (error) {
       stopped++;
       if (chain) carried = null;
