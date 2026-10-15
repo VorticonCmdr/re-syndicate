@@ -1,0 +1,686 @@
+{
+ "x2122c6": {
+  "to": "0x21ad22",
+  "why": "[WF] key-state array (scancode-indexed) 0x2122B4 -> 0x21AD10 (+0x8A5C, as b5..b9/cd/d0/d4/f8); DD 0x1E4570..0x1E4582 tests 0x21AD23, 0x21AD22, 0x21AD2F where base 0x1E16D7..0x1E16E9 tests 0x2122C7, 0x2122C6, 0x2122D3 (scancodes 0x13, 0x12, 0x1F); the 2/2 vote was misaligned by DD's inserted test"
+ },
+ "x2122c7": {
+  "to": "0x21ad23",
+  "why": "[WF] key-state array +0x8A5C; DD 0x1E4570 (see x2122c6)"
+ },
+ "x2122d3": {
+  "to": "0x21ad2f",
+  "why": "[WF] key-state array +0x8A5C; DD 0x1E4582 (see x2122c6); the 2/2 vote landed on DD's inserted [0x21DB59] test (x214b78)"
+ },
+ "x212152": {
+  "to": "0x21abae",
+  "why": "[WF] DD 0x1E3741..0x1E3747 mov ax,[0x21abb0]; mov [0x21abae],ax = base 0x1E08BA..0x1E08C1 (x212154 -> x212152); the addrmap 1/1 vote collided with x212154"
+ },
+ "x209334": {
+  "to": "0x20cb7c",
+  "why": "[WF] operand alignment 9/9 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b75": {
+  "to": "0x21db57",
+  "why": "[WF] operand alignment 13/13 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x2124cc": {
+  "to": "0x21b4cc",
+  "why": "[WF] operand alignment 43/43 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b46": {
+  "to": "0x21b4ae",
+  "why": "[WF] operand alignment 61/64 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b36": {
+  "to": "0x21b49e",
+  "why": "[WF] operand alignment 4/4 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b2c": {
+  "to": "0x21b494",
+  "why": "[WF] operand alignment 21/21 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x2122b5": {
+  "to": "0x21ad11",
+  "why": "[WF] operand alignment 8/9 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x209354": {
+  "to": "0x20cba0",
+  "why": "[WF] operand alignment 14/14 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x20909c": {
+  "to": "0x20c8e0",
+  "why": "[WF] operand alignment 18/18 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b4a": {
+  "to": "0x21b4aa",
+  "why": "[WF] operand alignment 5/6 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b44": {
+  "to": "0x21b4a8",
+  "why": "[WF] operand alignment 5/6 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x20e76a": {
+  "to": "0x216f36",
+  "why": "[WF] operand alignment 16/16 exact operand high, data 3/4 dwords -> partial (drafts/revolt/codemap/globals.json)"
+ },
+ "x2095c4": {
+  "to": "0x20ce14",
+  "why": "[WF] operand alignment 11/13 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b4c": {
+  "to": "0x21b4b6",
+  "why": "[WF] operand alignment 9/9 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x212154": {
+  "to": "0x21abb0",
+  "why": "[WF] operand alignment 14/14 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b6f": {
+  "to": "0x21db4b",
+  "why": "[WF] operand alignment 59/60 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b6e": {
+  "to": "0x21db4a",
+  "why": "[WF] operand alignment 32/32 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214604": {
+  "to": "0x21da64",
+  "why": "[WF] operand alignment 2/2 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x20408c": {
+  "to": "0x20790c",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2040b0": {
+  "to": "0x207930",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2040c0": {
+  "to": "0x207940",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2040c4": {
+  "to": "0x207944",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2041b4": {
+  "to": "0x207a34",
+  "why": "[WF] operand alignment 6/6 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2041cc": {
+  "to": "0x207a4c",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2041d0": {
+  "to": "0x207a50",
+  "why": "[WF] operand alignment 1/2 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2041dc": {
+  "to": "0x207a5c",
+  "why": "[WF] operand alignment 0 (unique string match)  medium, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2041ec": {
+  "to": "0x207a6c",
+  "why": "[WF] operand alignment 0 (slot position) exact operand medium, data string differs by design ('JOLLY WOLLY') (drafts/revolt/codemap/globals.json)"
+ },
+ "x2041f8": {
+  "to": "0x207a78",
+  "why": "[WF] operand alignment 0 (unique string match)  high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x204204": {
+  "to": "0x207a84",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x204210": {
+  "to": "0x207a90",
+  "why": "[WF] operand alignment 0 (unique string match)  high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x207578": {
+  "to": "0x20aefc",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x207878": {
+  "to": "0x20b100",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x207ef0": {
+  "to": "0x20b6d4",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x207ef1": {
+  "to": "0x20b6d5",
+  "why": "[WF] operand alignment 3/3 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20842c": {
+  "to": "0x20bc68",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20857c": {
+  "to": "0x20bdb8",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208588": {
+  "to": "0x20bdc4",
+  "why": "[WF] operand alignment 5/5 indexed field (base ref + offset) high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2085b8": {
+  "to": "0x20bdf4",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2085c4": {
+  "to": "0x20be00",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2085e8": {
+  "to": "0x20be24",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (1 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2085f4": {
+  "to": "0x20be30",
+  "why": "[WF] operand alignment 6/6 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208624": {
+  "to": "0x20be60",
+  "why": "[WF] operand alignment 3/3 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20863c": {
+  "to": "0x20be78",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208648": {
+  "to": "0x20be84",
+  "why": "[WF] operand alignment 2/2 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208654": {
+  "to": "0x20be90",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208660": {
+  "to": "0x20be9c",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20866c": {
+  "to": "0x20bea8",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208690": {
+  "to": "0x20becc",
+  "why": "[WF] operand alignment 5/5 indexed field (base ref + offset) high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20869c": {
+  "to": "0x20bed8",
+  "why": "[WF] operand alignment 4/4 indexed field (base ref + offset) high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2086b4": {
+  "to": "0x20bef0",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208750": {
+  "to": "0x20bf8c",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208768": {
+  "to": "0x20bfa4",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208774": {
+  "to": "0x20bfb0",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208780": {
+  "to": "0x20bfbc",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20878c": {
+  "to": "0x20bfc8",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208798": {
+  "to": "0x20bfd4",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2087a4": {
+  "to": "0x20bfe0",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2087b0": {
+  "to": "0x20bfec",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2087bc": {
+  "to": "0x20bff8",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2087c8": {
+  "to": "0x20c004",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2087d4": {
+  "to": "0x20c010",
+  "why": "[WF] operand alignment 2/2 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2087e0": {
+  "to": "0x20c01c",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2087ec": {
+  "to": "0x20c028",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2087f8": {
+  "to": "0x20c034",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208804": {
+  "to": "0x20c040",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208810": {
+  "to": "0x20c04c",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20881c": {
+  "to": "0x20c058",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208828": {
+  "to": "0x20c064",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208834": {
+  "to": "0x20c070",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208840": {
+  "to": "0x20c07c",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20884c": {
+  "to": "0x20c088",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208858": {
+  "to": "0x20c094",
+  "why": "[WF] operand alignment 2/2 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208864": {
+  "to": "0x20c0a0",
+  "why": "[WF] operand alignment 6/6 indexed field (base ref + offset) high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208870": {
+  "to": "0x20c0ac",
+  "why": "[WF] operand alignment 0 (indexed-field votes 5/5)  medium, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20887c": {
+  "to": "0x20c0b8",
+  "why": "[WF] operand alignment 0 (indexed-field votes 4/5)  medium, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208888": {
+  "to": "0x20c0c4",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208894": {
+  "to": "0x20c0d0",
+  "why": "[WF] operand alignment 3/3 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2088a0": {
+  "to": "0x20c0dc",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2088ac": {
+  "to": "0x20c0e8",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2088b8": {
+  "to": "0x20c0f4",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2088c4": {
+  "to": "0x20c100",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2088d0": {
+  "to": "0x20c10c",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2088dc": {
+  "to": "0x20c118",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2088e8": {
+  "to": "0x20c124",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208900": {
+  "to": "0x20c13c",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20890c": {
+  "to": "0x20c148",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208918": {
+  "to": "0x20c154",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208924": {
+  "to": "0x20c160",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208930": {
+  "to": "0x20c16c",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20893c": {
+  "to": "0x20c178",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208948": {
+  "to": "0x20c184",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208954": {
+  "to": "0x20c190",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208960": {
+  "to": "0x20c19c",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20896c": {
+  "to": "0x20c1a8",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208978": {
+  "to": "0x20c1b4",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208984": {
+  "to": "0x20c1c0",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208990": {
+  "to": "0x20c1cc",
+  "why": "[WF] operand alignment 2/2 exact operand high, data 4/4 dwords (4 string ptrs compared) -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208c30": {
+  "to": "0x20c46c",
+  "why": "[WF] operand alignment 0 (data)  high, data 8/8 string pointers point at equal strings ('CONFIGURE COMPANY', 'CONFIGURER SOCIETE', ...) (drafts/revolt/codemap/globals.json)"
+ },
+ "x208c78": {
+  "to": "0x20c4b4",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x208dc2": {
+  "to": "0x20c5fe",
+  "why": "[WF] operand alignment 6/6 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x209060": {
+  "to": "0x20c89c",
+  "why": "[WF] operand alignment 13/13 exact operand medium, data 2/4 dwords -> mismatch (drafts/revolt/codemap/globals.json)"
+ },
+ "x20938c": {
+  "to": "0x20cbdc",
+  "why": "[WF] operand alignment 2/2 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x2093ca": {
+  "to": "0x20cc1a",
+  "why": "[WF] operand alignment 4/5 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x2093cc": {
+  "to": "0x20cc1c",
+  "why": "[WF] operand alignment 28/30 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x2097b0": {
+  "to": "0x20d000",
+  "why": "[WF] operand alignment 17/19 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2097b6": {
+  "to": "0x20d006",
+  "why": "[WF] operand alignment 2/2 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x2097ba": {
+  "to": "0x20d00a",
+  "why": "[WF] operand alignment 4/4 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x20bc24": {
+  "to": "0x20f474",
+  "why": "[WF] operand alignment 9/11 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20bc25": {
+  "to": "0x20f475",
+  "why": "[WF] operand alignment 8/8 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20bc31": {
+  "to": "0x20f481",
+  "why": "[WF] operand alignment 3/3 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20bc37": {
+  "to": "0x20f487",
+  "why": "[WF] operand alignment 5/6 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x20be18": {
+  "to": "0x20f668",
+  "why": "[WF] operand alignment 4/4 exact operand medium, data 0/4 dwords -> mismatch (drafts/revolt/codemap/globals.json)"
+ },
+ "x20e742": {
+  "to": "0x216f0e",
+  "why": "[WF] operand alignment 1/1 exact operand medium, data 3/4 dwords -> partial (drafts/revolt/codemap/globals.json)"
+ },
+ "x20ec10": {
+  "to": "0x2173dc",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20ed10": {
+  "to": "0x2174dc",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20ee90": {
+  "to": "0x21765c",
+  "why": "[WF] operand alignment 1/1 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20f448": {
+  "to": "0x217c46",
+  "why": "[WF] operand alignment 3/3 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20f6d0": {
+  "to": "0x217f24",
+  "why": "[WF] operand alignment 4/4 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20f7ac": {
+  "to": "0x218014",
+  "why": "[WF] operand alignment 4/4 exact operand high, data 4/4 dwords -> verified (drafts/revolt/codemap/globals.json)"
+ },
+ "x20f99e": {
+  "to": "0x218206",
+  "why": "[WF] operand alignment 1/1 indexed field (base ref + offset) medium, data 3/4 dwords -> partial (drafts/revolt/codemap/globals.json)"
+ },
+ "x20fe2c": {
+  "to": "0x218694",
+  "why": "[WF] operand alignment 18/18 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x21037c": {
+  "to": "0x218be8",
+  "why": "[WF] operand alignment 3/3 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x210388": {
+  "to": "0x218bf4",
+  "why": "[WF] operand alignment 5/5 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x210389": {
+  "to": "0x218bf5",
+  "why": "[WF] operand alignment 2/2 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x211fb0": {
+  "to": "0x21aa0c",
+  "why": "[WF] operand alignment 1/1 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x21214a": {
+  "to": "0x21aba6",
+  "why": "[WF] operand alignment 1/1 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x2122c2": {
+  "to": "0x21ad1e",
+  "why": "[WF] operand alignment 1/1 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x2122d1": {
+  "to": "0x21ad2d",
+  "why": "[WF] operand alignment 2/2 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x2122d4": {
+  "to": "0x21ad30",
+  "why": "[WF] operand alignment 5/5 indexed field (base ref + offset) medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x2122ed": {
+  "to": "0x21ad49",
+  "why": "[WF] operand alignment 2/2 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x2122fb": {
+  "to": "0x21ad57",
+  "why": "[WF] operand alignment 1/1 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x212303": {
+  "to": "0x21ad5f",
+  "why": "[WF] operand alignment 1/1 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x212307": {
+  "to": "0x21ad63",
+  "why": "[WF] operand alignment 1/1 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x2125e9": {
+  "to": "0x21b5e9",
+  "why": "[WF] operand alignment 9/9 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214ad4": {
+  "to": "0x21b438",
+  "why": "[WF] operand alignment 45/46 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214ad5": {
+  "to": "0x21b439",
+  "why": "[WF] operand alignment 1/1 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214ad6": {
+  "to": "0x21b43a",
+  "why": "[WF] operand alignment 1/1 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214ad7": {
+  "to": "0x21b43b",
+  "why": "[WF] operand alignment 1/1 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b10": {
+  "to": "0x21b478",
+  "why": "[WF] operand alignment 16/16 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b24": {
+  "to": "0x21b48c",
+  "why": "[WF] operand alignment 3/4 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b25": {
+  "to": "0x21b48d",
+  "why": "[WF] operand alignment 3/4 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b32": {
+  "to": "0x21b49a",
+  "why": "[WF] operand alignment 3/3 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b47": {
+  "to": "0x21b4af",
+  "why": "[WF] operand alignment 0 (derived)  medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b58": {
+  "to": "0x21b4c2",
+  "why": "[WF] operand alignment 71/74 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b5a": {
+  "to": "0x21b4bc",
+  "why": "[WF] operand alignment 72/74 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b5c": {
+  "to": "0x21b4be",
+  "why": "[WF] operand alignment 49/49 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b5e": {
+  "to": "0x21b4c4",
+  "why": "[WF] operand alignment 12/12 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b65": {
+  "to": "0x21db46",
+  "why": "[WF] operand alignment 2/2 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b69": {
+  "to": "0x21db4f",
+  "why": "[WF] operand alignment 2/2 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b73": {
+  "to": "0x21db55",
+  "why": "[WF] operand alignment 3/3 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b78": {
+  "to": "0x21db59",
+  "why": "[WF] operand alignment 5/5 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b7c": {
+  "to": "0x21db5e",
+  "why": "[WF] operand alignment 5/5 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b81": {
+  "to": "0x21db62",
+  "why": "[WF] operand alignment 1/2 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b84": {
+  "to": "0x21db68",
+  "why": "[WF] operand alignment 2/2 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b86": {
+  "to": "0x21db6a",
+  "why": "[WF] operand alignment 2/2 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b88": {
+  "to": "0x21db6c",
+  "why": "[WF] operand alignment 1/1 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b8a": {
+  "to": "0x21db6e",
+  "why": "[WF] operand alignment 12/12 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b8c": {
+  "to": "0x21db70",
+  "why": "[WF] operand alignment 16/16 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b8e": {
+  "to": "0x21db72",
+  "why": "[WF] operand alignment 16/16 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x214b90": {
+  "to": "0x21db74",
+  "why": "[WF] operand alignment 1/1 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x215bfc": {
+  "to": "0x21ebe0",
+  "why": "[WF] operand alignment 1/1 exact operand medium, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x215c14": {
+  "to": "0x21ebf8",
+  "why": "[WF] operand alignment 138/139 exact operand high, data zero -> uninformative (drafts/revolt/codemap/globals.json)"
+ },
+ "x20f4f0": {
+  "to": "0x217d70",
+  "why": "[WF] screen-entry FLIC name table: DD 0x1EEE17 mov ecx,[eax*4+0x217D70] = base 0x1EBF27 [eax*4+0x20F4F0] (0x1EEE10 identical to 0x1EBF20; the only code reference to either table); entries 0..12 at 0x217D70 = multiopt, mconfup, mmap, mlosa, mmulti, multiopt, multiopt, mselect, mdebrief, mbrief, moption, mresrch, mmulti. The byte-aligned row 0x217D44 points 11 entries too low (its first entry is mmap)"
+ },
+ "x215e6c": {
+  "to": "0x21ee58",
+  "why": "[WF] operand alignment in identical routines (addrmap exact/callgraph): base 0x1F2D55 mov eax,0x215E6C; ret (errno address) = DD 0x1F5DE7 mov eax,0x21EE58; ret; used by base 0x1F2E01..0x1F2E06 = DD 0x1F5E93..0x1F5E98 in 0x1F2DA1 = DD 0x1F5E33 (identical 40/40). Same +0x8FEC shift as x215e1c -> 0x21EE08"
+ },
+ "x215e70": {
+  "to": "0x21ee5c",
+  "why": "[WF] operand alignment in identical routines (addrmap exact/callgraph): base 0x1F2D5B mov eax,0x215E70; ret (_doserrno address) = DD 0x1F5DED mov eax,0x21EE5C; ret; used by base 0x1F2DAC..0x1F2DB1 = DD 0x1F5E3E..0x1F5E43. +0x8FEC as x215e1c"
+ },
+ "x210044": {
+  "to": "0x2188ac",
+  "why": "[WF] operand alignment in identical routines (addrmap exact/callgraph): base 0x1F2DE8 movsx ax,[eax+0x210044] = DD 0x1F5E7A movsx ax,[eax+0x2188AC] in 0x1F2DA1 = DD 0x1F5E33 (identical 40/40, equal run -27/+12). +0x8868 as the Watcom heap run 0x20F9B4..0x210024 (tools/lib/exclusions.js translate)"
+ },
+ "x210312": {
+  "to": "0x218b7a",
+  "why": "[WF] operand alignment in identical routines (addrmap exact/callgraph): base 0x1F2DBC cmp byte [0x210312],3 = DD 0x1F5E4E cmp byte [0x218B7A],3 in 0x1F2DA1 = DD 0x1F5E33 (identical 40/40, equal run -10/+29). +0x8868; the names from x21037c on are +0x886C (4 bytes inserted between)"
+ }
+}
