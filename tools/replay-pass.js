@@ -132,6 +132,9 @@ for (const dir of args) {
             const a = m.g.x214604 + O.stride * p - DATA_ADDRESS;
             machine.bytes.set(nd.subarray(a, a + O.stride), a);
           }
+          // the peer-state table the exchange rebuilt from the NCB states (0x1E0CA0)
+          const t = m.dg.d21a7c8 - DATA_ADDRESS;
+          machine.bytes.set(nd.subarray(t, t + 8), t);
         },
         isPeer: (p) => p !== machine.i16(machine.g.x214b46),
         desync(p) { throw new Error(`desync flash for slot ${p} (record +0x13 differs)`); },

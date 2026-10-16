@@ -18,6 +18,7 @@ import { leave1DE370 } from "./net.js";
 import { run1D8CB0, run1E0670 } from "./missionstart.js";
 import { placeRecord } from "./tail/anim.js";
 import { Mem as TailMem } from "./tail/mem.js";
+import { leave1E64B0 } from "./peds.js";
 
 // THING = g.x22013e // link words are (record - 0x22013E)
 // PEDS = g.x220140 // pedestrian records, stride 0x5C
@@ -206,11 +207,43 @@ export function order1D9A40(m, ctx, i) {
       if (dd) {
         // [WF] DD 0x1DBECA..0x1DC01C: the local player sets bit 3 (only without network) and clears bit 0 of
         // [0x214B2C]; other slots' agents are taken out through DD-only 0x1E9380 / 0x1DFE00 (network only).
-        if (!local) unportedDD(0x1dbef8, `order code ${code} (slot ${i}): another player's agents leave (DD 0x1E9380 / 0x1DFE00)`);
-        if (m.u8(m.g.x214b75) === 0) m.setU8(m.g.x214b2c, m.u8(m.g.x214b2c) | 8); // [WF] DD 0x1DBEDC..0x1DBEE5
-        m.setU8(m.g.x214b2c, m.u8(m.g.x214b2c) & 0xfe); // [WF] DD 0x1DBEEC
+        if (!local) {
+          // Another player left: its 4 agents become corpses at its first agent's tile corner plus a
+          // 2x2 spread from its team records. [STATIC] DD 0x1DBEF8..0x1DBFEE (live: mpleave-8386).
+          const tm = new TailMem(m.level), pm = new PedMem(m.level);
+          const first = (m.g.x220140 + PED_SIZE * m.u8(player + 0xb5)) >>> 0; // [STATIC] DD 0x1DBEF8..0x1DBF13 (EBP)
+          let k = 0;
+          for (let p = first; p >>> 0 < teamEnd(); p += PED_SIZE, k++) { // [STATIC] DD 0x1DBFC4..0x1DBFEE (end re-read)
+            leave1E64B0(pm, p); // [STATIC] DD 0x1DBF21 (0x1E9380 = base 0x1E64B0)
+            m.setU16(p + 0xc, 0); // [STATIC] DD 0x1DBF26
+            m.setU8(p + 0x19, 0x1a); // [STATIC] DD 0x1DBF2C
+            m.setU16(p + 0x20, 0); // [STATIC] DD 0x1DBF30
+            m.setU16(p + 0x44, 0); // [STATIC] DD 0x1DBF36
+            m.setU8(p + 0x46, 0); // [STATIC] DD 0x1DBF3C
+            m.setU16(p + 0xa, m.u16(p + 0xa) | 0x101); // [STATIC] DD 0x1DBF40..0x1DBF4F
+            m.setU8(p + 0x1d, m.u8(p + 0x1d) & 0xfb); // [STATIC] DD 0x1DBF44..0x1DBF53
+            const b = m.u8(player + 0x124 + 0x28 * k); // [STATIC] DD 0x1DBF6A / 0x1DBF87 (team record k)
+            const y = s16((m.u16(first + 6) & 0xff00) + (((b - 1) & 1) << 7) + 0x40); // [STATIC] DD 0x1DBF70..0x1DBF84
+            const x = s16((m.u16(first + 4) & 0xff00) + (((b - 1) >> 1) << 7) + 0x40); // [STATIC] DD 0x1DBF8E..0x1DBFAA
+            placeRecord(tm, p, x, y, m.i16(first + 8)); // [STATIC] DD 0x1DBF59..0x1DBFAD (0x1DFE00)
+          }
+        } else {
+          if (m.u8(m.g.x214b75) === 0) m.setU8(m.g.x214b2c, m.u8(m.g.x214b2c) | 8); // [WF] DD 0x1DBEDC..0x1DBEE5
+          m.setU8(m.g.x214b2c, m.u8(m.g.x214b2c) & 0xfe); // [WF] DD 0x1DBEEC
+        }
         if (m.u8(m.g.x214b75) === 0) return done(); // [WF] DD 0x1DBFF4..0x1DBFFB -> 0x1DD6CC
-        unportedDD(0x1dc009, `order code ${code} (slot ${i}): network leave DD 0x1E1030`);
+        // 0x1E1030(slot): the network leave ([STATIC] DD 0x1E1030..0x1E1163). Data-region writes only;
+        // the NCB operations (cancel, hang up, re-listen, delete name) are the transport's.
+        if (m.u8(m.dg.d20c8be) !== 0) { // [STATIC] DD 0x1E103B..0x1E1043
+          if (i === m.i16(m.dg.d20c8c0)) { // [STATIC] DD 0x1E1049: the own slot (net-layer me)
+            m.setU8(m.dg.d20c8cc, 0); // [STATIC] DD 0x1E105A
+            ctx.netDD?.leaveSelf?.();
+          } else {
+            setU32(m, m.g.x214604 + O.stride * i, 0); // [STATIC] DD 0x1E10FC (first dword of the slot record)
+            ctx.netDD?.dropPeer?.(i);
+          }
+        }
+        return done(); // [STATIC] DD 0x1DC011
       }
       // Network game without a network context: stop before any write (the leave needs 0x1DE370).
       if (m.u8(m.g.x214b75) !== 0 && !ctx.net) throw new Unported(target, `order code ${code} (slot ${i}): network leave 0x1DE370 needs ctx.net`);

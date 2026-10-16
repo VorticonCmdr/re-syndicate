@@ -939,7 +939,7 @@ export function stop1E4280(mem, p) {
 // 0x1E64B0 (state 7): get out of the vehicle linked at +0x24 (unlink from its
 // occupant chain, step to (x+1, y+1, z), then stop). DD 0x1E9380 is the same
 // code (thing base 0x2299BE, callees 0x1DFE00 / 0x1E7070).
-function leave1E64B0(mem, p) {
+export function leave1E64B0(mem, p) {
   const v = mem.u16(p + 0x24); // [WF] MAIN 0x1E64B6
   mem.w8(p + 0x54, 0); // [WF] MAIN 0x1E64BA
   if (v === 0) { // [WF] MAIN 0x1E64BE..0x1E64C1
