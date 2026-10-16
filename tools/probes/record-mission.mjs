@@ -24,6 +24,8 @@ const inputAt = argv.indexOf("--input"); // oracle-trace input schedule (organic
 const inputArgs = inputAt >= 0 ? ["--input", argv.splice(inputAt, 2)[1]] : [];
 const modAt = argv.indexOf("--input-module"); // oracle-trace input computed from the live state
 if (modAt >= 0) inputArgs.push("--input-module", argv.splice(modAt, 2)[1]);
+const pokeAt = argv.indexOf("--poke"); // oracle-trace test-input poke module
+if (pokeAt >= 0) inputArgs.push("--poke", argv.splice(pokeAt, 2)[1]);
 const [country, passes, out] = argv;
 if (roster) execFileSync("node", ["tools/probes/roster.mjs", "restore", roster, "--build", buildId], { stdio: "inherit" });
 const post = (p, b) => fetch(api + p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.text());
