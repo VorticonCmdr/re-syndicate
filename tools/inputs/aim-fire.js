@@ -10,6 +10,7 @@ import { BUILDS } from "../../src/engine/builds.js";
 let s = Number(process.env.AIM_SEED ?? 7) >>> 0 || 1;
 const rnd = (k) => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return (s >>> 8) % k; };
 let release = null;
+const objStates = process.env.AIM_OBJ_STATES ? new Set(process.env.AIM_OBJ_STATES.split(",").map(Number)) : null;
 const later = new Map(); // pass -> events queued by a multi-pass action
 const click = (x, y, button) => [{ type: "mouse_move", x_abs: x, y_abs: y }, { type: "mouse_button", button, pressed: true }, { type: "mouse_button", button, pressed: false, delay_ms: 80 }];
 export default function (pass, data, { base, build }) {
@@ -65,7 +66,7 @@ export default function (pass, data, { base, build }) {
       else if (type === 1 && t < A(0x220140) + 4 * 0x5c) things.agent.push([mx, my - 8]);
       else if (type === 2) things.vehicle.push([mx, my - 8]);
       else if (type === 4 && u16(t + 0x20) === 0) things.item.push([mx, my - 2]);
-      else if (type === 5) things.obj.push([mx, my - 4]);
+      else if (type === 5 && (!objStates || objStates.has(u8(t + 0x19)))) things.obj.push([mx, my - 4]); // AIM_OBJ_STATES=1,26,..: only these
     }
   }
   const pickFrom = (l) => l[rnd(l.length)];

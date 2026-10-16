@@ -42,7 +42,9 @@ export default defineConfig({
   plugins: [localCD()],
   // game/ (CD image, traces with tens of thousands of dumps), drafts/, ghidra/ and agent worktrees
   // are never served as modules; watching them kept the dev server busy.
-  server: { watch: { ignored: ["**/game/**", "**/drafts/**", "**/ghidra/**", "**/.claude/**"] } },
+  // Anchored at the project root: a bare "**/game/**" also matched src/game/ and left the runtime's
+  // own modules unwatched (stale code served after edits).
+  server: { watch: { ignored: ["game", "drafts", "ghidra", ".claude"].map((d) => `${resolve(d)}/**`) } },
   build: {
     rollupOptions: {
       input: { index: resolve("index.html"), viewer: resolve("viewer.html"), game: resolve("game.html") },
