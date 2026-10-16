@@ -73,6 +73,11 @@ async function makeAudio(disc, root, exe) {
   // context is resumed by the next click into the canvas.
   ctx.resume().catch(() => {});
   canvas.addEventListener("mousedown", () => ctx.state === "suspended" && ctx.resume().catch(() => {}));
+  // Diagnostics (window.__audio): context state and the drivers' start/stop events (not status
+  // polls), so a session can confirm that samples and music actually start.
+  const diag = { ctx, events: [] };
+  globalThis.__audio = diag;
+  const log = (e) => { if (!/status/.test(e.type)) diag.events.push({ t: +ctx.currentTime.toFixed(2), state: ctx.state, ...e }); };
   const get = (n) => disc.get(`${root}/${n}`);
   const banks = new Map();
   // Mission bank: records 10/11 of the EXE's mission file table (base SOUND-0, American Revolt SOUND-D,
@@ -81,7 +86,7 @@ async function makeAudio(disc, root, exe) {
   const mission = [missionFileName(image, 11), missionFileName(image, 10)];
   banks.set("sound-0", loadSoundBank("sound-0", await get(mission[0]), await get(mission[1])));
   banks.set("sound-1", loadSoundBank("sound-1", await get("SOUND-1.TAB"), await get("SOUND-1.DAT")));
-  const digital = new DigitalDriver({ banks, voice: new WebAudioVoice(ctx) });
+  const digital = new DigitalDriver({ banks, voice: new WebAudioVoice(ctx), log });
   digital.selectBank("sound-1");
   let musicHooks = {};
   try {
@@ -90,7 +95,7 @@ async function makeAudio(disc, root, exe) {
       xmi, bank: await get("SAMPLE.AD"),
       createWorker: () => new Worker(new URL("../music-worker.js", import.meta.url), { type: "module" }),
     });
-    musicHooks = new MusicDriver({ player, sequences: xmiSequences(xmi) }).hooks();
+    musicHooks = new MusicDriver({ player, sequences: xmiSequences(xmi), log }).hooks();
   } catch (e) { console.warn("music off:", e); }
   return { ...digital.hooks(), ...musicHooks };
 }

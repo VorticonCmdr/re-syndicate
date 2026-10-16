@@ -10,6 +10,7 @@ import { BUILDS } from "../../src/engine/builds.js";
 let s = Number(process.env.AIM_SEED ?? 7) >>> 0 || 1;
 const rnd = (k) => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return (s >>> 8) % k; };
 let release = null;
+const later = new Map(); // pass -> events queued by a multi-pass action
 const click = (x, y, button) => [{ type: "mouse_move", x_abs: x, y_abs: y }, { type: "mouse_button", button, pressed: true }, { type: "mouse_button", button, pressed: false, delay_ms: 80 }];
 export default function (pass, data, { base, build }) {
   const g = (build.g ?? BUILDS[build.id ?? "base"].g); // oracle-trace passes its hook table (no .g)
@@ -20,6 +21,7 @@ export default function (pass, data, { base, build }) {
   if (pass === bomb) return [{ key: "KBD_d", pressed: true }];
   if (pass === bomb + 1) return [{ key: "KBD_d", pressed: false }];
   if (bomb >= 0 && pass > bomb) return null;
+  if (later.has(pass)) { const e = later.get(pass); later.delete(pass); return e; }
   if (release && release.at === pass) { const r = release.ev; release = null; return [r].flat(); }
   if (release || pass < 3 || pass % 3) return null;
   // panel table records (0x12 bytes: +0 state, +2 x, +4 y, +6 w, +7 h; 0xFF9D ends): weapon slots
@@ -67,8 +69,11 @@ export default function (pass, data, { base, build }) {
     if (extra === 1 && things.ped.length) { const [x, y] = pickFrom(things.ped); return click(x, y, "left"); } // follow a pedestrian (4)
     if (extra === 2 && things.agent.length) { const [x, y] = pickFrom(things.agent); return click(x, y, "left"); } // own agent (0x1A)
     if (extra === 3) { // R+E+S chord (0x1E16D7: keys 0x13, 0x12, 0x1F -> 0x17)
-      release = { at: pass + 1, ev: ["KBD_r", "KBD_e", "KBD_s"].map((key) => ({ key, pressed: false })) };
-      return ["KBD_r", "KBD_e", "KBD_s"].map((key) => ({ key, pressed: true }));
+      // one key per pass (a burst of three lost S live, aim5; in-batch delays overran the next post: 409)
+      later.set(pass + 1, [{ key: "KBD_e", pressed: true }]);
+      later.set(pass + 2, [{ key: "KBD_s", pressed: true }]);
+      release = { at: pass + 4, ev: ["KBD_r", "KBD_e", "KBD_s"].map((key) => ({ key, pressed: false })) };
+      return [{ key: "KBD_r", pressed: true }];
     }
     if (extra === 4 && things.ped.length) { // long burst to empty the weapon (0x16)
       const [x, y] = pickFrom(things.ped);

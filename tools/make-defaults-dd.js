@@ -55,6 +55,8 @@ const bootInputs = {
   timerSlot: u32(boot, g.x211f2c),
   esp,
   rncTail: [w & 0xff, w >>> 8, 0, 0],
+  // AIL driver state of the driver install (check-runtime bootDD ranges; base: make-defaults-runtime.js)
+  env: [[g.x20fd2a, g.x20fe00], [g.x215e1c, 0x21ee74]].map(([f, t]) => ({ at: f, bytes: [...boot.subarray(f - DATA, t - DATA)] })),
 };
 const in1 = await menuInputs(D1);
 const seg = (k) => Object.fromEntries(Object.entries(in1.segments[k].heapGlobals).map(([a, v]) => [Number(a), v]));

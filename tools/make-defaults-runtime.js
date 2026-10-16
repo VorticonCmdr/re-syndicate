@@ -39,6 +39,9 @@ const bootInputs = {
   timerSlot: u32(boot, 0x211f2c),
   esp,
   rncTail: [0x00, 0xfb, 0x00, 0x00],
+  // AIL driver state left by the Sound Blaster driver install (driver slots 0x20FD2A.., handles at
+  // 0x215E1C..): without it 0x1EC920 sees no driver (slot 0) and plays no mission sound.
+  env: [[0x20fd2a, 0x20fe00], [0x215e1c, 0x215e84]].map(([f, t]) => ({ at: f, bytes: [...boot.subarray(f - DATA, t - DATA)] })),
 };
 // title prologue (target = first enterScreen)
 const { b: es1 } = rd(M2, "enterScreen", 0);
