@@ -86,10 +86,11 @@ export default function (pass, d, { base, build } = {}) {
       return order(8, u16(d, foe + 4), u16(d, foe + 6), (u16(d, foe + 8) + 0x80) & 0xffff);
     }
   }
-  if (route && !routeOriented) { // a route computed from the other side: walk it backwards
+  if (route && !routeOriented && best) { // orient the route so that it ends at the target (it may come from the other side)
     routeOriented = true;
-    const dist = (w) => Math.abs(w.x - ax) + Math.abs(w.y - ay);
-    if (dist(route.at(-1)) < dist(route[0])) route.reverse();
+    const tx = u16(d, best + 4), ty = u16(d, best + 6);
+    const dist = (w) => Math.abs(w.x - tx) + Math.abs(w.y - ty);
+    if (dist(route[0]) < dist(route.at(-1))) route.reverse();
   }
   if (route && AGENT !== lastAgent) { // a new selected agent: resume from its nearest waypoint
     lastAgent = AGENT;

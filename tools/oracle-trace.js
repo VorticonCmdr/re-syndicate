@@ -67,11 +67,17 @@ const SIZE = 116010;
 const DATA = B.data;
 const DATA_END = B.dataEnd;
 const call = async (method, path, body) => {
-  const response = await fetch(`${api}/api/v1${path}`, {
-    method,
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let response;
+  for (let attempt = 0; ; attempt++) { // a busy emulator (two instances) can drop a connection: retry
+    try {
+      response = await fetch(`${api}/api/v1${path}`, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      break;
+    } catch (e) { if (attempt >= 4) throw e; await new Promise((r) => setTimeout(r, 1000 * (attempt + 1))); }
+  }
   if (!response.ok) throw new Error(`${method} ${path}: ${response.status}`);
   return response;
 };
