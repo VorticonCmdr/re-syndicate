@@ -10,6 +10,8 @@ import { BUILDS } from "../../src/engine/builds.js";
 let s = Number(process.env.AIM_SEED ?? 7) >>> 0 || 1;
 const rnd = (k) => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return (s >>> 8) % k; };
 let release = null;
+// AIM_*_AT=<pass,...>: forced passes; unset -> none (a bare "".split gave [0] and fired at pass 0)
+const at = (v) => (v ?? "").split(",").filter((x) => x.trim() !== "").map(Number);
 const objStates = process.env.AIM_OBJ_STATES ? new Set(process.env.AIM_OBJ_STATES.split(",").map(Number)) : null;
 const later = new Map(); // pass -> events queued by a multi-pass action
 const click = (x, y, button) => [{ type: "mouse_move", x_abs: x, y_abs: y }, { type: "mouse_button", button, pressed: true }, { type: "mouse_button", button, pressed: false, delay_ms: 80 }];
@@ -39,7 +41,7 @@ export default function (pass, data, { base, build }) {
   if (pass === bomb + 1) return [{ key: "KBD_d", pressed: false }];
   if (bomb >= 0 && pass > bomb) return null;
   // AIM_CHORD_AT=<pass,...>: R, E, S one per pass from there, released together 4 passes later (0x1E16D7 -> order 0x17)
-  if ((process.env.AIM_CHORD_AT ?? "").split(",").map(Number).includes(pass) && !release) {
+  if (at(process.env.AIM_CHORD_AT).includes(pass) && !release) {
     later.set(pass + 1, [{ key: "KBD_e", pressed: true }]);
     later.set(pass + 2, [{ key: "KBD_s", pressed: true }]);
     later.set(pass + 4, [{ key: "KBD_s", pressed: false }]);
@@ -49,13 +51,13 @@ export default function (pass, data, { base, build }) {
     return [{ key: "KBD_r", pressed: true }];
   }
   // AIM_GROUP_AT=<pass,...>: click the group-mode toggle (orders + 32)
-  if ((process.env.AIM_GROUP_AT ?? "").split(",").map(Number).includes(pass) && !release) {
+  if (at(process.env.AIM_GROUP_AT).includes(pass) && !release) {
     const r = A(0x2091c0);
     return click(u16(r + 2) + (u8(r + 6) >> 1), u16(r + 4) + (u8(r + 7) >> 1), "left");
   }
   // AIM_ET_AT=<pass,...> (DD): hold E and T (keys 0x12, 0x14; with [0x21DB59] set DD 0x1E45A7 sets
   // [0x20CB6E]) and left-click the ground meanwhile: order 0x1B instead of 3 (DD 0x1E4D19..0x1E4D35)
-  if ((process.env.AIM_ET_AT ?? "").split(",").map(Number).includes(pass) && !release) {
+  if (at(process.env.AIM_ET_AT).includes(pass) && !release) {
     later.set(pass + 1, [{ key: "KBD_t", pressed: true }]);
     later.set(pass + 3, (d) => { const [x, y] = emptyGround(d, base, A); return [{ type: "mouse_move", x_abs: x, y_abs: y }, { type: "mouse_button", button: "left", pressed: true }]; });
     later.set(pass + 4, [{ type: "mouse_button", button: "left", pressed: false }]);

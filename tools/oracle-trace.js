@@ -91,11 +91,18 @@ await json("POST", "/debug/breakpoints", { type: "execute", segment: 0x158, offs
 // delivered after it within a pass are flagged `late` (the decoder did not see them this pass).
 const DECODER_RET = B.decoderRet;
 let afterDecoder = false;
+// The click-latch aging call (base 0x1C4279 / DD 0x1C5AD2 = B.post): late events before it are also
+// flagged `mid` (in a network game the exchange after the decoder waits for the peers, so events
+// arrive between the decoder and the aging; the port applies those after the exchange).
+// Marked at the call's return (B.post + 5): an interrupt pending while the recorder is parked at the
+// CALL itself is serviced on resume, before the aging runs, so it still counts as `mid`.
+const AGING = B.post + 5;
+let afterAging = false;
 // Keyboard ISR scancode store (base 0x1DBCF9 / DD 0x1DE599, EAX & 0xFF; [PROVEN] as in oracle-menu),
 // recorded per pass like the mouse events (late = after the pass-head decoder).
 const KEY_EVENT = B.key;
 let keys = [];
-for (const offset of [...(world ? [PRE, POST] : []), ...points, AIL_STATUS, MOUSE_EVENT, SEQ_STATUS, DECODER_RET, KEY_EVENT])
+for (const offset of [...new Set([...(world ? [PRE, POST] : []), ...points, AIL_STATUS, MOUSE_EVENT, SEQ_STATUS, DECODER_RET, KEY_EVENT, AGING])])
   await json("POST", "/debug/breakpoints", { type: "execute", segment: 0x158, offset });
 const dumpData = async () => new Uint8Array(await (await call("GET", `/memory/${DATA}/${DATA_END - DATA}`)).arrayBuffer());
 const rows = [];
@@ -115,12 +122,13 @@ for (let pass = 0; pass < Number(count); pass++) {
     if (!waited.satisfied) throw new Error(`No stop within 120 s after pass ${pass}`);
     status = { debugging: true, stop: waited };
     if (waited.linear_eip === DECODER_RET) afterDecoder = true;
-    if (waited.linear_eip === KEY_EVENT) keys.push({ key: waited.registers.eax & 0xff, ...(afterDecoder ? { late: true } : {}) });
+    if (waited.linear_eip === AGING && afterDecoder) afterAging = true;
+    if (waited.linear_eip === KEY_EVENT) keys.push({ key: waited.registers.eax & 0xff, ...(afterDecoder ? { late: true, ...(afterAging ? {} : { mid: true }) } : {}) });
     if (waited.linear_eip === AIL_STATUS) ail.push(waited.registers.eax);
     if (waited.linear_eip === SEQ_STATUS) seq.push(waited.registers.eax);
     if (waited.linear_eip === MOUSE_EVENT) {
       const g = waited.registers;
-      mouse.push({ mask: g.eax & 0xffff, buttons: g.ebx & 0xffff, x: g.ecx & 0xffff, y: g.edx & 0xffff, ...(afterDecoder ? { late: true } : {}) });
+      mouse.push({ mask: g.eax & 0xffff, buttons: g.ebx & 0xffff, x: g.ecx & 0xffff, y: g.edx & 0xffff, ...(afterDecoder ? { late: true, ...(afterAging ? {} : { mid: true }) } : {}) });
     }
     // World-update dumps belong to the pass whose sync point comes next.
     if (world && (waited.linear_eip === PRE || waited.linear_eip === POST))
@@ -160,6 +168,7 @@ for (let pass = 0; pass < Number(count); pass++) {
   mouse = [];
   keys = [];
   afterDecoder = false; // a new pass: the next decoder call is still ahead
+  afterAging = false;
   seq = [];
   // --input-module: input computed from the live state at this sync point (e.g. aimed fire).
   const dyn = inputModule ? await inputModule(pass, data, { base: DATA, build: B }) : null;

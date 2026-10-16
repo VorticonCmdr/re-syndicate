@@ -212,6 +212,15 @@ export function passHead(machine, ctx, options = {}) {
   const unported = options.unported ?? (() => {});
   const run = { ...ctx, outside: outside(machine, ctx) };
   const loop = options.loop ?? 3;
+  // Late interrupts that arrived before the click-latch aging call (oracle-trace `mid`): applied once,
+  // after the network exchange or else just before the aging.
+  let midDone = false;
+  const applyMid = () => {
+    if (midDone) return;
+    midDone = true;
+    for (const event of options.mouse ?? []) if (event.late && event.mid) mouseEvent(machine, event);
+    for (const event of options.keys ?? []) if (event.late && event.mid) keyEvent(machine, event.key & 0xff);
+  };
   if (loop !== 0) run1E08B0(machine, run); // 0x1C4255
   // 0x1C425A..0x1C4274: orders (0x1D9590 unless [0x214B75], else 0x1D95B0), then 0x1C9B40
   if (machine.u8(machine.g.x214b75) === 0) {
@@ -225,6 +234,7 @@ export function passHead(machine, ctx, options = {}) {
     if (!ctx.netDD) unported("0x1DBA00", machine);
     else {
       ctx.netDD.exchange(machine); // [STATIC] DD 0x1DBA02
+      applyMid(); // interrupts while the exchange waited for the peers (recorded `mid`)
       const O = machine.build.order, me = machine.i16(machine.g.x214b46);
       const word13 = (p) => machine.u16(machine.g.x214604 + O.stride * p + 0x13);
       for (let p = 0; p < 8; p++) // [STATIC] DD 0x1DBA09..0x1DBA6B
@@ -236,11 +246,12 @@ export function passHead(machine, ctx, options = {}) {
   // World update 0x1DD280 [STATIC]. DD runs it only while [0x214B2C] & 1 still holds after the
   // orders ([WF] DD 0x1C5AC4..0x1C5ACD -> 0x1DFB20).
   if (machine.build.id !== "dd" || (machine.u8(machine.g.x214b2c) & 1) !== 0) worldUpdate(machine, ctx, { ...options, loop });
+  applyMid(); // (no exchange: still before the aging call)
   run1DBDE0(machine); // 0x1C4279 click-latch aging
   if (loop > 2) run1EC920(machine, { ...run, ail: options.ail }); // 0x1C4283
   run1C4040(machine, { ...ctx, ail: options.ail }); // 0x1C4288 mission music ([WF] drafts/ai2: song byte 0x20FC1C, mission-end wait [0x210384])
-  for (const event of options.mouse ?? []) if (event.late) mouseEvent(machine, event); // interrupt after the decoder (see passTail)
-  for (const event of options.keys ?? []) if (event.late) keyEvent(machine, event.key & 0xff);
+  for (const event of options.mouse ?? []) if (event.late && !event.mid) mouseEvent(machine, event); // interrupt after the decoder (see passTail)
+  for (const event of options.keys ?? []) if (event.late && !event.mid) keyEvent(machine, event.key & 0xff);
   pacerAtSync(machine, ctx);
 }
 
