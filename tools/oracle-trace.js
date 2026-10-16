@@ -131,7 +131,7 @@ for (let pass = 0; pass < Number(count); pass++) {
   let data = new Uint8Array(await (await call("GET", `/memory/${DATA}/${DATA_END - DATA}`)).arrayBuffer());
   let poked = null;
   if (poke) {
-    poked = await poke(pass, data);
+    poked = await poke(pass, data, { base: DATA, build: B });
     for (const w of poked ?? []) await call("PUT", `/memory/${w.address}`, { data: Buffer.from(w.bytes).toString("base64") });
     if (poked?.length) data = new Uint8Array(await (await call("GET", `/memory/${DATA}/${DATA_END - DATA}`)).arrayBuffer());
   }
