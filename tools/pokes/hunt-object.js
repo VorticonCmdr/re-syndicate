@@ -28,6 +28,16 @@ const order = (code, x, y, z) => { // player 0's order slot: only the code and x
 export default function (pass, d, { base, build } = {}) {
   const id = build?.id ?? "base", g = BUILDS[id].g;
   DATA = base ?? 0x204030; A = (a) => g[`x${a.toString(16)}`] ?? a; O = BUILDS[id].order ?? O;
+  if (process.env.HUNT_REFILL) { // test input: an emptied weapon (+0x14 < 0) of player 0's team gets 50 rounds
+    // back. In a network game it must run on every instance at the same pass (identical states give
+    // identical pokes; applied on one side only it breaks lockstep), hence player 0's team, not "mine".
+    const t0 = A(0x220140) + 0x5c * u8(d, A(0x2124cc) + 0xb5);
+    const handles = [0, 1, 2, 3].map((k) => (t0 + 0x5c * k - A(0x22013e)) & 0xffff);
+    for (let w = A(0x2296a0); w < A(0x22dea0); w += 0x24)
+      if (u8(d, w + 0x18) !== 0 && handles.includes(u16(d, w + 0x20)) && ((u16(d, w + 0x14) << 16) >> 16) < 0)
+        return [{ address: w + 0x14, bytes: Uint8Array.of(50, 0) }];
+  }
+  if (process.env.HUNT_PASSIVE) return null; // refill only (the other network instance)
   if (pass < 2 || u8(d, A(0x214604) + O.code) !== 0) return null; // previous order not consumed yet
   // the selected agent of player 0 (record 0x2124CC: +0xB5 first agent, +0xB6 selected offset): it may die
   const AGENT = A(0x220140) + 0x5c * ((u8(d, A(0x2124cc) + 0xb5) + ((u8(d, A(0x2124cc) + 0xb6) << 24) >> 24)) | 0);
