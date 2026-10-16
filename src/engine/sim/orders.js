@@ -15,7 +15,9 @@ import { run1C9C90 } from "./ai.js";
 import { random } from "./rng.js";
 import { allocEffect, spawnEffect } from "./objects.js";
 import { leave1DE370 } from "./net.js";
-import { run1D8CB0 } from "./missionstart.js";
+import { run1D8CB0, run1E0670 } from "./missionstart.js";
+import { placeRecord } from "./tail/anim.js";
+import { Mem as TailMem } from "./tail/mem.js";
 
 // THING = g.x22013e // link words are (record - 0x22013E)
 // PEDS = g.x220140 // pedestrian records, stride 0x5C
@@ -441,15 +443,34 @@ export function order1D9A40(m, ctx, i) {
       return done(); // [WF] MAIN 0x1DAE6E / 0x1DAEB8
     }
     case 0x1daec4: // codes 23, 55: rebuild this player's agents (issued by R+E+S held, 0x1E16D7; live: chord-c14)
-      if (dd) throw new Unported(0x1dd6bc, `DD order code ${code}: 0x1DADC0(slot, 2) and 0x1E34D0 for the local player (not verified)`);
-      run1D8CB0(m, ctx, i, 2); // [WF] MAIN 0x1DAEC4..0x1DAED1: PUSH 2; PUSH slot (DI); CALL 0x1D8CB0
-      return done(); // [WF] MAIN 0x1DAED4
+      run1D8CB0(m, ctx, i, 2); // [WF] MAIN 0x1DAEC4..0x1DAED1: PUSH 2; PUSH slot (DI); CALL 0x1D8CB0; DD 0x1DD537..0x1DD541 (0x1DADC0)
+      // DD (gated by JOLLY WOLLY [0x21DB59] at 0x1E4570): the local player's slot also gets 0x1E34D0 (= base 0x1E0670)
+      if (dd && i === m.i16(m.g.x214b46)) run1E0670(m, ctx); // [WF] DD 0x1DD546..0x1DD558
+      return done(); // [WF] MAIN 0x1DAED4; DD 0x1DD55D
     case 0x1d9a9f: // codes 1, 33: mission start/load (0x1D92E0, missionstart.js)
       throw new Unported(target, `order code ${code} (slot ${i}): mission load 0x1D92E0 runs through missionstart.js`);
-    case 0xdd1dd569: // DD code 27
-    case 0xdd1dd5e0: // DD code 59
-      unportedDD(target - 0xdd000000, `order code ${code} (slot ${i}): DD-only 0x1DFE00 agent placement`);
-      break;
+    case 0xdd1dd569: // DD code 27 (0x1B: E+T held under JOLLY WOLLY, then a ground click; live: dd-jolly2-c14)
+    case 0xdd1dd5e0: { // DD code 59 (group version)
+      // The thing after the team (index b5 + 4) moves to (x, y, z): [WF] DD 0x1DD569..0x1DD591 / 0x1DD5E0..0x1DD608 (0x1DFE00)
+      const after = (m.g.x220140 + PED_SIZE * (m.u8(player + 0xb5) + 4)) >>> 0;
+      const tm = new TailMem(m.level); // placeRecord (0x1DFE00) works on the level block
+      placeRecord(tm, after, m.i16(X), m.i16(Y), m.i16(Z));
+      if (target === 0xdd1dd569) {
+        // the selected agent follows it: [WF] DD 0x1DD599..0x1DD5CC
+        placeRecord(tm, selected(), m.i16(after + 4), m.i16(after + 6), m.i16(after + 8));
+      } else {
+        // every team agent (+0x1D bit 2) to the tile corner of it plus a 2x2 spread; the spread index is
+        // byte +0x124 of team record 0 for every agent (EDX stays 0): [WF] DD 0x1DD610..0x1DD6C6
+        for (let p = teamFirst(); p >>> 0 < teamEnd(); p += PED_SIZE) {
+          if (!isAgent(p)) continue; // [WF] DD 0x1DD62B
+          const b = m.u8(player + 0x124); // [WF] DD 0x1DD657 / 0x1DD67C
+          const y = s16((m.u16(after + 6) & 0xff00) + (((b - 1) & 1) << 7) + 0x40); // [WF] DD 0x1DD65D..0x1DD679
+          const x = s16((m.u16(after + 4) & 0xff00) + (((b - 1) >> 1) << 7) + 0x40); // [WF] DD 0x1DD683..0x1DD69F
+          placeRecord(tm, p, x, y, m.i16(after + 8)); // [WF] DD 0x1DD6A0..0x1DD6A2
+        }
+      }
+      return done(); // [WF] DD 0x1DD5D4 / 0x1DD6CC
+    }
     default:
       throw new Unported(target, `order code ${code} (slot ${i}), jump table 0x1D9950`);
   }

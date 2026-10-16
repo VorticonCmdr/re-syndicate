@@ -13,6 +13,22 @@ let release = null;
 const objStates = process.env.AIM_OBJ_STATES ? new Set(process.env.AIM_OBJ_STATES.split(",").map(Number)) : null;
 const later = new Map(); // pass -> events queued by a multi-pass action
 const click = (x, y, button) => [{ type: "mouse_move", x_abs: x, y_abs: y }, { type: "mouse_button", button, pressed: true }, { type: "mouse_button", button, pressed: false, delay_ms: 80 }];
+// A view point at least 24 px from every projected thing (a plain ground click: no hover).
+function emptyGround(data, base, A) {
+  const u16 = (a) => data[a - base] | (data[a - base + 1] << 8), i16 = (a) => (u16(a) << 16) >> 16;
+  const vx = i16(A(0x218030)), vy = i16(A(0x218032)), pts = [];
+  for (let cell = 0; cell < 0x4000; cell++)
+    for (let h = u16(A(0x21813e) + 2 * cell), k = 0; h && k < 64; h = u16(A(0x22013e) + h), k++) {
+      const t = A(0x22013e) + h, sx = i16(t + 4) - (vx << 7), sy = i16(t + 6) - (vy << 7);
+      pts.push([((sx - sy) >> 3) + 0x80, ((Math.trunc((sx + sy) / 2) - i16(t + 8)) >> 3) + 0x10]);
+    }
+  for (let r = 0; r < 12; r++) for (let q = 0; q < 16; q++) {
+    const x = 0x170 + Math.round(Math.cos(q * 0.39) * (40 + 12 * r)), y = 0xc0 + Math.round(Math.sin(q * 0.39) * (30 + 9 * r));
+    if (x < 0x90 || x >= 0x270 || y < 24 || y >= 0x178) continue;
+    if (pts.every(([px, py]) => Math.abs(px - x) > 24 || Math.abs(py - y) > 40)) return [x, y];
+  }
+  return [0x170 + 150, 0xc0 + 100];
+}
 export default function (pass, data, { base, build }) {
   const g = (build.g ?? BUILDS[build.id ?? "base"].g); // oracle-trace passes its hook table (no .g)
   const A = (a) => g[`x${a.toString(16)}`] ?? a; // base address -> this build's
@@ -32,9 +48,28 @@ export default function (pass, data, { base, build }) {
     release = { at: pass + 7, ev: [] };
     return [{ key: "KBD_r", pressed: true }];
   }
-  if (later.has(pass)) { const e = later.get(pass); later.delete(pass); return e; }
+  // AIM_GROUP_AT=<pass,...>: click the group-mode toggle (orders + 32)
+  if ((process.env.AIM_GROUP_AT ?? "").split(",").map(Number).includes(pass) && !release) {
+    const r = A(0x2091c0);
+    return click(u16(r + 2) + (u8(r + 6) >> 1), u16(r + 4) + (u8(r + 7) >> 1), "left");
+  }
+  // AIM_ET_AT=<pass,...> (DD): hold E and T (keys 0x12, 0x14; with [0x21DB59] set DD 0x1E45A7 sets
+  // [0x20CB6E]) and left-click the ground meanwhile: order 0x1B instead of 3 (DD 0x1E4D19..0x1E4D35)
+  if ((process.env.AIM_ET_AT ?? "").split(",").map(Number).includes(pass) && !release) {
+    later.set(pass + 1, [{ key: "KBD_t", pressed: true }]);
+    later.set(pass + 3, (d) => { const [x, y] = emptyGround(d, base, A); return [{ type: "mouse_move", x_abs: x, y_abs: y }, { type: "mouse_button", button: "left", pressed: true }]; });
+    later.set(pass + 4, [{ type: "mouse_button", button: "left", pressed: false }]);
+    later.set(pass + 6, [{ key: "KBD_t", pressed: false }]);
+    later.set(pass + 7, [{ key: "KBD_e", pressed: false }]);
+    release = { at: pass + 8, ev: [] };
+    return [{ key: "KBD_e", pressed: true }];
+  }
+  if (later.has(pass)) { const e = later.get(pass); later.delete(pass); return typeof e === "function" ? e(data) : e; }
   if (release && release.at === pass) { const r = release.ev; release = null; return [r].flat(); }
   if (release || pass < 3 || pass % 3) return null;
+  // keep the 6 passes before a forced action (AIM_CHORD_AT / AIM_ET_AT / AIM_BOMB_AT) free of random actions
+  const forced = [process.env.AIM_CHORD_AT, process.env.AIM_ET_AT, process.env.AIM_BOMB_AT, process.env.AIM_GROUP_AT].flatMap((v) => (v ?? "").split(",")).filter(Boolean).map(Number);
+  if (forced.some((f) => f > pass && f - pass <= 6)) return null;
   // panel table records (0x12 bytes: +0 state, +2 x, +4 y, +6 w, +7 h; 0xFF9D ends): weapon slots
   // 0x209286, mode buttons 0x2091C0 (group toggle first), agent boxes 0x209142
   const rec = (tbl, k) => { const r = A(tbl) + 0x12 * k; return { x: u16(r + 2), y: u16(r + 4), w: u8(r + 6), h: u8(r + 7) }; };

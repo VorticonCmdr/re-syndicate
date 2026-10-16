@@ -24,6 +24,10 @@ const inputAt = argv.indexOf("--input"); // oracle-trace input schedule (organic
 const inputArgs = inputAt >= 0 ? ["--input", argv.splice(inputAt, 2)[1]] : [];
 const modAt = argv.indexOf("--input-module"); // oracle-trace input computed from the live state
 if (modAt >= 0) inputArgs.push("--input-module", argv.splice(modAt, 2)[1]);
+// --nuk: also set the NUK THEM byte [0x2093CA] = 1 (test input, the cheat's own effect), so any country
+// can be chosen while another company-name cheat (e.g. DD JOLLY WOLLY, [0x21DB59]) is the active name.
+const nukAt = argv.indexOf("--nuk");
+const nuk = nukAt >= 0 && argv.splice(nukAt, 1).length > 0;
 const pokeAt = argv.indexOf("--poke"); // oracle-trace test-input poke module
 if (pokeAt >= 0) inputArgs.push("--poke", argv.splice(pokeAt, 2)[1]);
 const [country, passes, out] = argv;
@@ -38,6 +42,7 @@ const click = (x, y) => post("/input/sequence", { events: [{ type: "mouse_move",
 const key = (k) => post("/input/sequence", { events: [{ key: k, pressed: true }, { key: k, pressed: false, delay_ms: 300 }] });
 await fetch(api + "/debug/breakpoints", { method: "DELETE" });
 await post("/debug/continue", {}); // a previous recorder may have left the emulator parked
+if (nuk) await fetch(`${api}/memory/${G.x2093ca}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: Buffer.from([1]).toString("base64") }) });
 await fetch(`${api}/memory/${G.x209060}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: Buffer.from([Number(country)]).toString("base64") }) });
 await waitFrames(20);
 await click(60, 360); // BRIEF

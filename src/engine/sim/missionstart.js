@@ -530,7 +530,7 @@ function buttons1E24D0(m, ctx, list) {
   }
 }
 // 0x1E0670: panel/button reset and initial view on the first live agent.
-function run1E0670(m, ctx) {
+export function run1E0670(m, ctx) {
   m.setU8(m.g.x214b6f, 0); // [WF] MAIN 0x1E0679
   memset203A81(m, m.g.x211f78, 0, 0x38); // [WF] MAIN 0x1E0673..0x1E068E
   for (const [src0, dst0] of [[m.g.x2090a0, m.g.x2090c4], [m.g.x2090e8, m.g.x209142], [m.g.x20919c, m.g.x2091c0]]) {
