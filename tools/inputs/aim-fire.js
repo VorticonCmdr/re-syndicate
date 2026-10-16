@@ -14,11 +14,11 @@ export default function (pass, data, { base, build }) {
   if (build.id === "dd") return null; // base addresses only
   const u8 = (a) => data[a - base], u16 = (a) => data[a - base] | (data[a - base + 1] << 8), i16 = (a) => (u16(a) << 16) >> 16;
   // AIM_BOMB_AT=<pass>: press D (key index 0x20 -> order 0x10, the selected agent's chest bomb, 0x1E166A)
-  const bomb = Number(process.env.AIM_BOMB_AT ?? -1);
+  const bomb = process.env.AIM_BOMB_AT ? Number(process.env.AIM_BOMB_AT) : -2;
   if (pass === bomb) return [{ key: "KBD_d", pressed: true }];
   if (pass === bomb + 1) return [{ key: "KBD_d", pressed: false }];
   if (bomb >= 0 && pass > bomb) return null;
-  if (release && release.at === pass) { const r = release.ev; release = null; return [r]; }
+  if (release && release.at === pass) { const r = release.ev; release = null; return [r].flat(); }
   if (release || pass < 3 || pass % 3) return null;
   const roll = rnd(24);
   if (roll >= 20) {
@@ -33,7 +33,7 @@ export default function (pass, data, { base, build }) {
   if (roll < 3) { const [x, y] = slot(rnd(8)); return click(x, y, "left"); }
   if (roll < 5) { const [x, y] = slot(rnd(4)); return click(x, y, "right"); }
   const vx = i16(0x218030), vy = i16(0x218032);
-  const things = { ped: [], vehicle: [], item: [] };
+  const things = { ped: [], vehicle: [], item: [], agent: [], obj: [] };
   for (let cell = 0; cell < 0x4000; cell++) {
     for (let h = u16(0x21813e + 2 * cell), guard = 0; h && guard < 64; h = u16(0x22013e + h), guard++) {
       const t = 0x22013e + h;
@@ -43,15 +43,38 @@ export default function (pass, data, { base, build }) {
       if (!(mx >= 0x90 && mx < 0x270 && my >= 16 && my < 0x180)) continue;
       const type = u8(t + 0x18);
       if (type === 1 && t >= 0x220140 + 8 * 0x5c) things.ped.push([mx, my - 8]);
+      else if (type === 1 && t < 0x220140 + 4 * 0x5c) things.agent.push([mx, my - 8]);
       else if (type === 2) things.vehicle.push([mx, my - 8]);
       else if (type === 4 && u16(t + 0x20) === 0) things.item.push([mx, my - 2]);
+      else if (type === 5) things.obj.push([mx, my - 4]);
     }
   }
   const pickFrom = (l) => l[rnd(l.length)];
+  if (process.env.AIM_EXTRA) { // rarer inputs (order codes 0x11/0x31, 4/0x24, 0x1A/0x3A, 0x16/0x36, 0x17/0x37)
+    const extra = rnd(10);
+    if (extra === 0 && things.ped.length) { // both buttons in the view (0x1E1D34: 0x214B71 && 0x214B70 -> 0x11)
+      const [x, y] = pickFrom(things.ped);
+      release = { at: pass + 1, ev: [{ type: "mouse_button", button: "left", pressed: false }, { type: "mouse_button", button: "right", pressed: false }] };
+      return [{ type: "mouse_move", x_abs: x, y_abs: y }, { type: "mouse_button", button: "left", pressed: true }, { type: "mouse_button", button: "right", pressed: true }];
+    }
+    if (extra === 1 && things.ped.length) { const [x, y] = pickFrom(things.ped); return click(x, y, "left"); } // follow a pedestrian (4)
+    if (extra === 2 && things.agent.length) { const [x, y] = pickFrom(things.agent); return click(x, y, "left"); } // own agent (0x1A)
+    if (extra === 3) { // R+E+S chord (0x1E16D7: keys 0x13, 0x12, 0x1F -> 0x17)
+      release = { at: pass + 1, ev: ["KBD_r", "KBD_e", "KBD_s"].map((key) => ({ key, pressed: false })) };
+      return ["KBD_r", "KBD_e", "KBD_s"].map((key) => ({ key, pressed: true }));
+    }
+    if (extra === 4 && things.ped.length) { // long burst to empty the weapon (0x16)
+      const [x, y] = pickFrom(things.ped);
+      release = { at: pass + 12 + rnd(12), ev: { type: "mouse_button", button: "right", pressed: false } };
+      return [{ type: "mouse_move", x_abs: x, y_abs: y }, { type: "mouse_button", button: "right", pressed: true }];
+    }
+  }
   if (roll < 9 && things.item.length) { const [x, y] = pickFrom(things.item); return click(x, y, "left"); }
   if (roll < 12 && things.vehicle.length) { const [x, y] = pickFrom(things.vehicle); return click(x, y, "left"); }
-  if (!things.ped.length) return null;
-  const [x, y] = pickFrom(things.ped);
+  // AIM_OBJ: half of the shots go at map objects (type 5: hits dispatch on their state, 0x1C77EC)
+  const targets = process.env.AIM_OBJ && things.obj.length && (rnd(2) === 0 || !things.ped.length) ? things.obj : things.ped;
+  if (!targets.length) return null;
+  const [x, y] = pickFrom(targets);
   release = { at: pass + 1 + rnd(3), ev: { type: "mouse_button", button: "right", pressed: false } };
   return [{ type: "mouse_move", x_abs: x, y_abs: y }, { type: "mouse_button", button: "right", pressed: true }];
 }
