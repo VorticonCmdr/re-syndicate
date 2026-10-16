@@ -1,4 +1,5 @@
-// Input module for oracle-trace --input-module: aimed play from the live state (base build). Every 3rd
+// Input module for oracle-trace --input-module: aimed play from the live state (base and DD: base
+// addresses are translated through build.g; panel positions come from the panel tables). Every 3rd
 // pass one action: select a weapon slot (left click), drop one (right click on a slot: order code 10),
 // get into / follow a vehicle (left click: codes 0x19/9), pick up an unowned weapon (left click:
 // code 5), drag a level slider (codes 12-14), toggle group mode (orders + 32), or fire at a live pedestrian (right click held 1-3 passes: code 8). Targets come from the
@@ -8,10 +9,9 @@
 let s = Number(process.env.AIM_SEED ?? 7) >>> 0 || 1;
 const rnd = (k) => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return (s >>> 8) % k; };
 let release = null;
-const slot = (k) => [6 + (k & 3) * 30, 212 + (k >> 2) * 22];
 const click = (x, y, button) => [{ type: "mouse_move", x_abs: x, y_abs: y }, { type: "mouse_button", button, pressed: true }, { type: "mouse_button", button, pressed: false, delay_ms: 80 }];
 export default function (pass, data, { base, build }) {
-  if (build.id === "dd") return null; // base addresses only
+  const A = (a) => build.g[`x${a.toString(16)}`] ?? a; // base address -> this build's
   const u8 = (a) => data[a - base], u16 = (a) => data[a - base] | (data[a - base + 1] << 8), i16 = (a) => (u16(a) << 16) >> 16;
   // AIM_BOMB_AT=<pass>: press D (key index 0x20 -> order 0x10, the selected agent's chest bomb, 0x1E166A)
   const bomb = process.env.AIM_BOMB_AT ? Number(process.env.AIM_BOMB_AT) : -2;
@@ -20,30 +20,35 @@ export default function (pass, data, { base, build }) {
   if (bomb >= 0 && pass > bomb) return null;
   if (release && release.at === pass) { const r = release.ev; release = null; return [r].flat(); }
   if (release || pass < 3 || pass % 3) return null;
+  // panel table records (0x12 bytes: +0 state, +2 x, +4 y, +6 w, +7 h; 0xFF9D ends): weapon slots
+  // 0x209286, mode buttons 0x2091C0 (group toggle first), agent boxes 0x209142
+  const rec = (tbl, k) => { const r = A(tbl) + 0x12 * k; return { x: u16(r + 2), y: u16(r + 4), w: u8(r + 6), h: u8(r + 7) }; };
+  const centre = ({ x, y, w, h }) => [x + (w >> 1), y + (h >> 1)];
+  const slot = (k) => centre(rec(0x209286, k));
   const roll = rnd(24);
   if (roll >= 20) {
-    if (roll === 23) return click(64, 93, "left"); // group mode toggle (panel table 0x2091C0: x 0, y 0x5A, 0x80 x 8)
+    if (roll === 23) { const [x, y] = centre(rec(0x2091c0, 0)); return click(x, y, "left"); } // group mode toggle
     // level slider of agent i (boxes at 0x209142 + 0x12 i: x/y at +2/+4), bands 0x2E/0x3C/0x4A..+0xE
     // (0x1E2206: codes 12, 14, 13 while the left button is held), held for 1-2 passes
-    const i = rnd(4), x0 = u16(0x209144 + 0x12 * i), y0 = u16(0x209146 + 0x12 * i);
+    const i = rnd(4), { x: x0, y: y0 } = rec(0x209142, i);
     const x = x0 + 4 + rnd(0x38), y = y0 + [0x2e, 0x3c, 0x4a][rnd(3)] + 2 + rnd(10);
     release = { at: pass + 1 + rnd(2), ev: { type: "mouse_button", button: "left", pressed: false } };
     return [{ type: "mouse_move", x_abs: x, y_abs: y }, { type: "mouse_button", button: "left", pressed: true }];
   }
   if (roll < 3) { const [x, y] = slot(rnd(8)); return click(x, y, "left"); }
   if (roll < 5) { const [x, y] = slot(rnd(4)); return click(x, y, "right"); }
-  const vx = i16(0x218030), vy = i16(0x218032);
+  const vx = i16(A(0x218030)), vy = i16(A(0x218032));
   const things = { ped: [], vehicle: [], item: [], agent: [], obj: [] };
   for (let cell = 0; cell < 0x4000; cell++) {
-    for (let h = u16(0x21813e + 2 * cell), guard = 0; h && guard < 64; h = u16(0x22013e + h), guard++) {
-      const t = 0x22013e + h;
+    for (let h = u16(A(0x21813e) + 2 * cell), guard = 0; h && guard < 64; h = u16(A(0x22013e) + h), guard++) {
+      const t = A(0x22013e) + h;
       if (u8(t + 0xa) & 1 || u8(t + 0xb) & 1) continue;
       const sx = i16(t + 4) - (vx << 7), sy = i16(t + 6) - (vy << 7);
       const mx = ((sx - sy) >> 3) + 0x80, my = ((Math.trunc((sx + sy) / 2) - i16(t + 8)) >> 3) + 0x10;
       if (!(mx >= 0x90 && mx < 0x270 && my >= 16 && my < 0x180)) continue;
       const type = u8(t + 0x18);
-      if (type === 1 && t >= 0x220140 + 8 * 0x5c) things.ped.push([mx, my - 8]);
-      else if (type === 1 && t < 0x220140 + 4 * 0x5c) things.agent.push([mx, my - 8]);
+      if (type === 1 && t >= A(0x220140) + 8 * 0x5c) things.ped.push([mx, my - 8]);
+      else if (type === 1 && t < A(0x220140) + 4 * 0x5c) things.agent.push([mx, my - 8]);
       else if (type === 2) things.vehicle.push([mx, my - 8]);
       else if (type === 4 && u16(t + 0x20) === 0) things.item.push([mx, my - 2]);
       else if (type === 5) things.obj.push([mx, my - 4]);
