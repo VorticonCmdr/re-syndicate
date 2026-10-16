@@ -13,6 +13,7 @@ node tools/probes/canonical-boot.mjs --port 8386 --datadisk --ipxnet startserver
 start 8387; sleep 6
 node tools/probes/canonical-boot.mjs --port 8387 --datadisk --ipxnet "connect 127.0.0.1" --netbios > /dev/null
 sleep 60
-for i in 1 2 3; do key 8386 KBD_esc; key 8387 KBD_esc; sleep 5; done
+# the intro takes ESC only once it runs: keep pressing for about a minute
+for i in 1 2 3 4 5 6; do key 8386 KBD_esc; key 8387 KBD_esc; sleep 10; done
 sleep 10
 grep -h "IPXSERVER: Connect\|IPX: Connected" "${TMPDIR:-/tmp}"/dosbox-838[67].log
