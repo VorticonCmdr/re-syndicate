@@ -638,6 +638,10 @@ export const base = Object.freeze({
     get d20cba8() { throw new Error("DD-only global d20cba8 read in build base"); },
     get d20cbaa() { throw new Error("DD-only global d20cbaa read in build base"); },
     get d211d90() { throw new Error("DD-only global d211d90 read in build base"); },
+    get d21a7d4() { throw new Error("DD-only global d21a7d4 read in build base"); },
+    get d21a7e0() { throw new Error("DD-only global d21a7e0 read in build base"); },
+    get d21a7ec() { throw new Error("DD-only global d21a7ec read in build base"); },
+    get d21a9c0() { throw new Error("DD-only global d21a9c0 read in build base"); },
     get d211f7c() { throw new Error("DD-only global d211f7c read in build base"); },
     get d211f84() { throw new Error("DD-only global d211f84 read in build base"); },
     get d2143f0() { throw new Error("DD-only global d2143f0 read in build base"); },
@@ -1314,6 +1318,10 @@ export const dd = Object.freeze({
     d20c8c0: 0x20c8c0, // [WF] DD-only word: compared with -1 at 0x1E11E2..0x1E11EC (probe only when -1; EXE image FFFF); DD network (IPX) layer, set up by main 0x1DDD60 via 0x1E11D0 / 0x1E1250 (no counterpart call in base main 0x1DB4D0; base 0x209086/0x20908A sit at the same +0x383A offset but belong to base's different network code and are not mapped)
     d20c8c4: 0x20c8c4, // [WF] DD-only dword: buffer pointer argument of 0x1E11D0 (0x1E11D4); main passes the level block 0x2219B8 (0x1DDEAB); DD network (IPX) layer, set up by main 0x1DDD60 via 0x1E11D0 / 0x1E1250 (no counterpart call in base main 0x1DB4D0; base 0x209086/0x20908A sit at the same +0x383A offset but belong to base's different network code and are not mapped)
     d20c8c8: 0x20c8c8, // [WF] DD-only dword: buffer size argument of 0x1E11D0 (0x1E11DD); main passes 0x23DEE2 - 0x2219B8 (0x1DDE8E..0x1DDE93); DD network (IPX) layer, set up by main 0x1DDD60 via 0x1E11D0 / 0x1E1250 (no counterpart call in base main 0x1DB4D0; base 0x209086/0x20908A sit at the same +0x383A offset but belong to base's different network code and are not mapped)
+    d21a7d4: 0x21a7d4, // [STATIC] DD-only: network DOS buffer descriptor (real-mode segment +0, offset dword +2, selector +6) filled by 0x1E1F60 (DPMI 0x100), second buffer [STATIC] DD 0x1E12B2 ([PROVEN] by game/traces/dd-netboot1, ledger)
+    d21a7e0: 0x21a7e0, // [STATIC] DD-only: network DOS buffer descriptor, first buffer of 0x1E1250 [STATIC] DD 0x1E129F (same layout as 0x21A7D4) ([PROVEN] by game/traces/dd-netboot1, ledger)
+    d21a7ec: 0x21a7ec, // [STATIC] DD-only: network DOS block table: 8 x 6 bytes (offset dword, selector word at +4) from 0x1E13C0 [STATIC] DD 0x1E12C4..0x1E1304 ([PROVEN] by game/traces/dd-netboot1, ledger)
+    d21a9c0: 0x21a9c0, // [STATIC] DD-only: network buffer size word := 0x800 [STATIC] DD 0x1E1306..0x1E130A ([PROVEN] by game/traces/dd-netboot1, ledger)
     d20cb6e: 0x20cb6e, // [WF] DD-only word: cleared at the top of the DD command decoder 0x1E450C, set to 1 at 0x1E45C2 (keys 0x12+0x14 with [0x21DB59]); 0x1E4D19 then issues order 0x1B instead of 3
     d20cb94: 0x20cb94, // [WF] DD-only dword: tested == 1 at the DD world-map entry 0x1DE6D9..0x1DE6EB (then record/table copies 0x206B89 x4 and [0x20CB94] := 0 at 0x1DE74B); cleared by DD new game 0x1D9AF0 at 0x1D9B29, set to 2 by the DD dispatcher restart case 0x1EE9CD (drafts/revolt/FRONTEND.md); no base counterpart (base map entry 0x1DBE30 has no such test)
     d20cba8: 0x20cba8, // [WF] DD-only word: panel message countdown (DD 0x1E40F4 tests, 0x1E418D decrements; set by DD order code 8 at 0x1DC53D / 0x1DC581; zeroed at 0x1DB47C)

@@ -228,7 +228,10 @@ class RecordedSession {
         mouse: { cursorAlloc: du32(g.x211f6c) },
         drivers: { sound: m.u8(g.x214b7a), music: m.u8(g.x214b79) },
         // DD 0x1E1250's DPMI block (0x1E126F/0x1E1276) and its outcome: the flag 0x20C8BE stays 0 -> -1
-        net: { dosBlock: { offset: du32(build.dg.d20c8a8), selector: m.u16(build.dg.d20c8ac) }, result: m.u8(build.dg.d20c8be) ? 0 : -1 },
+        // network probe outcome; with a driver (NetBIOS over IPX) also the DPMI results the setup stored
+        net: { dosBlock: { offset: du32(build.dg.d20c8a8), selector: m.u16(build.dg.d20c8ac) }, result: m.u8(build.dg.d20c8be) ? 0 : -1,
+          buffers: [0x21a7e0, 0x21a7d4].map((a) => ({ segment: m.u16(a), selector: m.u16(a + 6) })),
+          blocks: [...Array(8)].map((_, k) => ({ offset: du32(0x21a7ec + 6 * k), selector: m.u16(0x21a7f0 + 6 * k) })) },
         timerSlot: du32(g.x211f2c), esp, rncTail: [w & 0xff, w >>> 8, 0, 0],
       },
       regs: { ebx: row.ebx, edi: row.edi, esp },

@@ -283,8 +283,30 @@ function net1E11D0(m, buf, size, inputs) {
   setU32(m, m.dg.d20c8a8, net.dosBlock.offset); // [WF] DD 0x1E1276 (EAX of 0x1E13C0)
   // 0x1E1288 0x1E1470 IPX check (INT 21h/35h vector 0x5C, DOS-memory ECB, int386x): no data-region
   // writes besides the dead stack; a successful probe goes on to 0x1E1297 (socket opens, 0x21A7EC table).
-  if ((net.result << 16 >> 16) !== -1) throw new Unported(0x1e1297, "network driver present (IPX setup 0x1E1297..0x1E130A)");
-  // [WF] DD 0x1E1200..0x1E1207: AX = -1 -> 0x1E1211 (the PUSH of a message is dead: ADD ESP,4, RET)
+  if ((net.result << 16 >> 16) === -1) return; // [WF] DD 0x1E1200..0x1E1207: AX = -1 -> 0x1E1211 (the PUSH of a message is dead: ADD ESP,4, RET)
+  // Driver present ([PROVEN] dd-netboot1: Novell NetBIOS over IPX). [STATIC] DD 0x1E1297..0x1E130A:
+  // two DOS buffers of `size` bytes through 0x1E1F60 (DPMI 0x100; the descriptor gets the real-mode
+  // segment at +0, offset 0 at +2, the selector at +6; the DOS block itself is zeroed, outside the
+  // region), then 8 DOS blocks through 0x1E13C0 into the 6-byte table 0x21A7EC (offset, selector).
+  // The DPMI results are environment: inputs.net.buffers [{ segment, selector }] (for 0x21A7E0,
+  // 0x21A7D4) and inputs.net.blocks [{ offset, selector }] x 8.
+  const BUF = [m.dg.d21a7e0, m.dg.d21a7d4]; // [STATIC] DD 0x1E129F / 0x1E12B2
+  for (let k = 0; k < 2; k++) {
+    const b = net.buffers?.[k];
+    if (!b) throw new Unported(0x1e1f60, "network buffer DPMI result not supplied (inputs.net.buffers)");
+    m.setU16(BUF[k], b.segment); // [STATIC] DD 0x1E1FD0..0x1E1FD4 (AX of the DPMI call)
+    m.setU16(BUF[k] + 6, b.selector); // [STATIC] DD 0x1E1FD7..0x1E1FDB (DX)
+    setU32(m, BUF[k] + 2, 0); // [STATIC] DD 0x1E1FDF (ECX = 0 on success)
+  }
+  for (let si = 0; si < 8; si++) { // [STATIC] DD 0x1E12C4..0x1E1304
+    const b = net.blocks?.[si];
+    if (!b) throw new Unported(0x1e12c6, "network DOS block not supplied (inputs.net.blocks)");
+    m.setU16(m.dg.d21a7ec + 4 + 6 * si, b.selector); // [STATIC] DD 0x1E12DD (CX = DX of 0x1E13C0)
+    setU32(m, m.dg.d21a7ec + 6 * si, b.offset >>> 0); // [STATIC] DD 0x1E12E5 (EBX = EAX)
+    if (b.offset === 0 && b.selector === 0) throw new Unported(0x1e1315, "network DOS block allocation failed");
+  }
+  m.setU16(m.dg.d21a9c0, 0x800); // [STATIC] DD 0x1E1306..0x1E130A (the size argument)
+  m.setU8(m.dg.d20c8be, 1); // [STATIC] DD 0x1E1209
 }
 
 // Segment 0x1DB9CD -> 0x1C4217: CALL 0x1C4210 pushes the return address, then
