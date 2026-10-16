@@ -75,6 +75,9 @@ export default function (pass, data, { base, build }) {
   const rec = (tbl, k) => { const r = A(tbl) + 0x12 * k; return { x: u16(r + 2), y: u16(r + 4), w: u8(r + 6), h: u8(r + 7) }; };
   const centre = ({ x, y, w, h }) => [x + (w >> 1), y + (h >> 1)];
   const slot = (k) => centre(rec(0x209286, k));
+  // AIM_CYCLE_SLOTS: every 30 passes select the next weapon slot (0..7), so every carried weapon
+  // (area weapons too) is fired at the targets in turn
+  if (process.env.AIM_CYCLE_SLOTS && pass % 30 === 0) { const [x, y] = slot((pass / 30) % 8); return click(x, y, "left"); }
   const roll = rnd(24);
   if (roll >= 20) {
     if (roll === 23) { const [x, y] = centre(rec(0x2091c0, 0)); return click(x, y, "left"); } // group mode toggle
