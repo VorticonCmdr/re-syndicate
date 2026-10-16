@@ -13,6 +13,11 @@ const click = (x, y, button) => [{ type: "mouse_move", x_abs: x, y_abs: y }, { t
 export default function (pass, data, { base, build }) {
   if (build.id === "dd") return null; // base addresses only
   const u8 = (a) => data[a - base], u16 = (a) => data[a - base] | (data[a - base + 1] << 8), i16 = (a) => (u16(a) << 16) >> 16;
+  // AIM_BOMB_AT=<pass>: press D (key index 0x20 -> order 0x10, the selected agent's chest bomb, 0x1E166A)
+  const bomb = Number(process.env.AIM_BOMB_AT ?? -1);
+  if (pass === bomb) return [{ key: "KBD_d", pressed: true }];
+  if (pass === bomb + 1) return [{ key: "KBD_d", pressed: false }];
+  if (bomb >= 0 && pass > bomb) return null;
   if (release && release.at === pass) { const r = release.ev; release = null; return [r]; }
   if (release || pass < 3 || pass % 3) return null;
   const roll = rnd(24);
