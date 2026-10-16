@@ -15,9 +15,9 @@ const SETS = [
 ];
 const have = existsSync(CD) && SETS.every((s) => existsSync(s.exe) && existsSync(s.dump));
 
-// Codes left throwing on purpose (see orders.js): mission load (1, 33), agent rebuild (23, 55) and,
+// Codes left throwing on purpose (see orders.js): mission load (1, 33), DD agent rebuild (23, 55) and,
 // in DD, the DD-only placement 0x1DFE00 (27, 59).
-const LEFT = { base: [1, 23, 33, 55], dd: [1, 23, 27, 33, 55, 59] };
+const LEFT = { base: [1, 33], dd: [1, 23, 27, 33, 55, 59] };
 
 test("every order code runs or stops only where it is left unported (base and DD)", { skip: !have && "game files or traces absent" }, async () => {
   const { Disc } = await import("../src/disc.js");
