@@ -28,6 +28,12 @@ const dumpFrames = args.includes("--dump-frames");
 const frames = args.includes("--frames");
 const untilAt = args.indexOf("--until");
 const [untilName, untilHit] = untilAt >= 0 ? args.splice(untilAt, 2)[1].split(":") : ["pass0", "1"];
+// --extra a,b: also stop at these addresses, logged as "0x…" (no dump; check-runtime skips them). A
+// schedule can trigger on them (e.g. "at": "0x1ec292", the campaign outcome wait).
+const extraAt = args.indexOf("--extra");
+const EXTRA = extraAt >= 0 ? args.splice(extraAt, 2)[1].split(",").map(Number) : [];
+// IDLE_MINUTES: give up after this long without a stop (default 10; the end credits run longer).
+const IDLE_WAITS = 4 * Number(process.env.IDLE_MINUTES ?? 10);
 const [schedulePath, out] = args.filter((a) => !a.startsWith("--"));
 const schedule = JSON.parse(await readFile(schedulePath, "utf8"));
 const api = `http://127.0.0.1:${process.env.DOSBOX_PORT ?? 8386}/api/v1`; // DOSBOX_PORT: a second instance (multiplayer oracle)
@@ -103,7 +109,7 @@ const POINTS_DD = {
 };
 const POINTS = { base: POINTS_BASE, dd: POINTS_DD }[B.id];
 const FRAMES = new Set(["mapFrame", "briefFrame", "teamFrame", "researchFrame", "debriefFrame", "mainMenuFrame", "configureFrame", "loadSaveFrame", "multiFrame"]);
-const NO_DUMP = new Set(["mouse", "key", "ail", "seqStatus", ...FRAMES]);
+const NO_DUMP = new Set(["mouse", "key", "ail", "seqStatus", ...FRAMES, ...EXTRA.map((a) => `0x${a.toString(16)}`)]);
 const label = Object.fromEntries(Object.entries(POINTS).map(([k, v]) => [v, k]));
 const call = async (method, path, body) => {
   const r = await fetch(api + path, { method, headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
@@ -125,7 +131,7 @@ await writeFile(`${out}/build.json`, JSON.stringify({ build: B.id }));
 let status = await json("GET", "/debug/status");
 if (!status.debugging) await json("POST", "/debug/pause");
 await call("DELETE", "/debug/breakpoints");
-for (const offset of Object.values(POINTS)) await json("POST", "/debug/breakpoints", { type: "execute", segment: 0x158, offset });
+for (const offset of [...Object.values(POINTS), ...EXTRA]) await json("POST", "/debug/breakpoints", { type: "execute", segment: 0x158, offset });
 const log = [];
 const hits = {};
 const pending = schedule.map((s) => ({ ...s }));
@@ -138,7 +144,7 @@ for (;;) {
   for (;;) {
     w = await json("GET", `/debug/wait?since_stop_id=${resumed.resumed_from_stop_id}&timeout_ms=15000`);
     if (w.satisfied) break;
-    if (++idle > 40) { await writeFile(`${out}/menu.json`, JSON.stringify(log, null, 1)); throw new Error("no stop for 10 minutes"); }
+    if (++idle > IDLE_WAITS) { await writeFile(`${out}/menu.json`, JSON.stringify(log, null, 1)); throw new Error(`no stop for ${IDLE_WAITS / 4} minutes`); }
     console.log("waiting…", JSON.stringify((await json("GET", "/status")).program));
   }
   idle = 0;

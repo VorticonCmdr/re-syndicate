@@ -244,9 +244,10 @@ class RecordedSession {
     const base = { dosHandle: this.inputs.dosHandle, ...seg };
     if (seg.heapGlobals) base.heapGlobals = Object.fromEntries(Object.entries(seg.heapGlobals).map(([x, v]) => [Number(x), v]));
     switch (kind) {
-      case "title": case "campaign": if (build.id === "dd") { // [WF] rncTail from the following dump (see below); the campaign re-entry runs the same prologue (title.js)
+      case "title": case "campaign": // won/lost (both builds): sound-1 reload 0x1EC04F (DD 0x1EEF3x) before the prologue
+        if (kind === "campaign" && a.file && this.dump(a)[tr(0x214b2c) - DATA_ADDRESS] & 6) return this.campaignOutcomeEnv(this.dump(this.dumpFrom(b)));
+        if (build.id === "dd") { // [WF] rncTail from the following dump (see below); the campaign re-entry runs the same prologue (title.js)
         const d = this.dump(this.dumpFrom(b));
-        if (kind === "campaign" && a.file && this.dump(a)[tr(0x214b2c) - DATA_ADDRESS] & 6) return this.campaignOutcomeEnv(d);
         const p = this.prologue(d);
         // After the prologue's last unpack (sound-1.tab) the unpacker's 24-bit bit buffer at x20ffec holds
         // the prefetched tail bytes shifted left by 3 (single-bit probes: tail bit k of byte i -> buffer bit

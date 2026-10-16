@@ -248,14 +248,15 @@ export function run1EBFB0(m, ctx, opts = {}) {
     flic1F0588(m, ctx, 0, 1, flic); // [WF] MAIN 0x1EC27C
     m.setU8(m.g.x214b6f, 0); // [WF] MAIN 0x1EC286
     m.setU8(m.g.x214b6e, 0); // [WF] MAIN 0x1EC28C
-    const ev = [...(opts.events ?? [])];
+    // opts.queue (campaignToFrontEnd): shared with the re-entry, which gets what the wait left
+    const ev = opts.queue ?? [...(opts.events ?? [])];
     const done = () => m.u8(m.g.x214b6f) || m.u8(m.g.x214b71) || m.u8(m.g.x214b6e) || m.u8(m.g.x214b70) || m.u8(m.g.x2093ae) <= 0x7f; // [WF] MAIN 0x1EC298..0x1EC2C3
     while (!done()) { // [WF] MAIN 0x1EC2C5..0x1EC2CC timeout 0x870 ticks of [0x214B08] (wall clock)
       if (ev.length) apply(m, ev.shift());
       else if (opts.waitTimeout) break;
       else throw new Unported(0x1ec2a1, "outcome wait: no event or timeout ends it");
     }
-    for (const e of ev) apply(m, e);
+    if (!opts.queue) for (const e of ev) apply(m, e);
   } else if (flic) {
     flic1F0588(m, ctx, 1, 1, flic, opts.flicSkipFrame ?? null); // [WF] MAIN 0x1EC2E1 (skippable)
     for (const e of opts.events ?? []) apply(m, e);
@@ -333,7 +334,8 @@ export function frontEndReentry(m, ctx, events = [], late = []) {
 // (shutdown, no LOGGING OUT exit, no dispatcher).
 export function campaignToFrontEnd(m, ctx, events = [], opts = {}) {
   gate(m, 0x1ebfb0); // [WF] build verdict (verdicts.js)
-  run1EBFB0(m, ctx, opts);
+  events = [...events];
+  run1EBFB0(m, ctx, { ...opts, queue: events }); // the outcome wait (campaign won) takes events from the front
   if (m.u8(m.g.x2122f8) === 1) { for (const e of events) apply(m, e); return null; } // [WF] MAIN 0x1C4362..0x1C4369 / DD 0x1C5BBB..0x1C5BC2
   return frontEndReentry(m, ctx, events);
 }
