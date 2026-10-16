@@ -93,6 +93,8 @@ export default function (pass, data, { base, build }) {
   if (roll < 3) { const [x, y] = slot(rnd(8)); return click(x, y, "left"); }
   if (roll < 5) { const [x, y] = slot(rnd(4)); return click(x, y, "right"); }
   const vx = i16(A(0x218030)), vy = i16(A(0x218032));
+  const me = i16(A(0x214b46)), stride = (BUILDS[build.id ?? "base"].player ?? { stride: 0x417 }).stride;
+  const myTeam = A(0x220140) + 0x5c * u8(A(0x2124cc) + stride * me + 0xb5);
   const things = { ped: [], vehicle: [], item: [], agent: [], obj: [] };
   for (let cell = 0; cell < 0x4000; cell++) {
     for (let h = u16(A(0x21813e) + 2 * cell), guard = 0; h && guard < 64; h = u16(A(0x22013e) + h), guard++) {
@@ -103,6 +105,8 @@ export default function (pass, data, { base, build }) {
       if (!(mx >= 0x90 && mx < 0x270 && my >= 16 && my < 0x180)) continue;
       const type = u8(t + 0x18);
       if (type === 1 && t >= A(0x220140) + 8 * 0x5c) things.ped.push([mx, my - 8]);
+      // AIM_ENEMY_AGENTS (network game): the other team's agents are targets too (records outside my 4)
+      else if (process.env.AIM_ENEMY_AGENTS && type === 1 && (t < myTeam || t >= myTeam + 4 * 0x5c)) things.ped.push([mx, my - 8]);
       else if (type === 1 && t < A(0x220140) + 4 * 0x5c) things.agent.push([mx, my - 8]);
       else if (type === 2) things.vehicle.push([mx, my - 8]);
       else if (type === 4 && u16(t + 0x20) === 0) things.item.push([mx, my - 2]);

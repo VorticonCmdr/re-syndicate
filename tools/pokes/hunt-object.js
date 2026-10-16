@@ -33,7 +33,20 @@ export default function (pass, d, { base, build } = {}) {
   const AGENT = A(0x220140) + 0x5c * ((u8(d, A(0x2124cc) + 0xb5) + ((u8(d, A(0x2124cc) + 0xb6) << 24) >> 24)) | 0);
   const ax = u16(d, AGENT + 4), ay = u16(d, AGENT + 6);
   let best = null, bestD = Infinity;
-  for (let cell = 0; cell < 0x4000; cell++)
+  if (process.env.HUNT_AGENTS) { // network game: the nearest live agent of another player's team
+    const me = (u8(d, A(0x214b46)) | (u8(d, A(0x214b46) + 1) << 8)) << 16 >> 16, stride = BUILDS[build?.id ?? "base"].player.stride;
+    for (let pl = 0; pl < 8; pl++) {
+      if (pl === me) continue;
+      const b5 = u8(d, A(0x2124cc) + stride * pl + 0xb5);
+      if (pl > 0 && b5 === 0) continue;
+      for (let k = 0; k < 4; k++) {
+        const t = A(0x220140) + 0x5c * (b5 + k);
+        if (u8(d, t + 0x18) !== 1 || (u8(d, t + 0xb) & 1)) continue;
+        const dist = Math.abs(u16(d, t + 4) - ax) + Math.abs(u16(d, t + 6) - ay);
+        if (dist < bestD) { bestD = dist; best = t; }
+      }
+    }
+  } else for (let cell = 0; cell < 0x4000; cell++)
     for (let h = u16(d, A(0x21813e) + 2 * cell), k = 0; h && k < 64; h = u16(d, A(0x22013e) + h), k++) {
       const t = A(0x22013e) + h;
       if (u8(d, t + 0x18) !== 5 || !states.has(u8(d, t + 0x19))) continue;
@@ -76,7 +89,7 @@ export default function (pass, d, { base, build } = {}) {
   }
   if (bestD > 1400) { // walk toward it; HUNT_HOP=<units>: in short hops (one long order sticks on walls in mission 36)
     const hop = Number(process.env.HUNT_HOP ?? 0);
-    if (!hop) return pass % 30 === 2 ? order(3, x, y, z) : null;
+    if (!hop) return pass % 30 === 2 ? order(process.env.HUNT_AGENTS ? 35 : 3, x, y, z) : null; // 35: the whole team walks
     if (pass % 20 !== 2) return null;
     const dx = x - ax, dy = y - ay, k = Math.min(1, hop / Math.max(Math.abs(dx), Math.abs(dy)));
     return order(3, (ax + Math.round(dx * k)) & 0xffff, (ay + Math.round(dy * k)) & 0xffff, z);
