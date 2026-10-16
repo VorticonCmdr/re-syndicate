@@ -25,6 +25,12 @@ export default function (pass, d) {
     }
   if (!best) return null;
   const x = u16(d, best + 4), y = u16(d, best + 6), z = u16(d, best + 8);
-  if (bestD > 1400) return pass % 30 === 2 ? order(3, x, y, z) : null; // walk toward it
+  if (bestD > 1400) { // walk toward it; HUNT_HOP=<units>: in short hops (one long order sticks on walls in mission 36)
+    const hop = Number(process.env.HUNT_HOP ?? 0);
+    if (!hop) return pass % 30 === 2 ? order(3, x, y, z) : null;
+    if (pass % 20 !== 2) return null;
+    const dx = x - ax, dy = y - ay, k = Math.min(1, hop / Math.max(Math.abs(dx), Math.abs(dy)));
+    return order(3, (ax + Math.round(dx * k)) & 0xffff, (ay + Math.round(dy * k)) & 0xffff, z);
+  }
   return pass % 3 === 0 ? order(8, x, y, (z + 0x80) & 0xffff) : null; // fire
 }
