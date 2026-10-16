@@ -436,7 +436,7 @@ function freeCarried(m, ped) {
 }
 // 0x1D8CB0(p, flags): build player p's agents from the team table at
 // 0x2125EA + 0x28k + 0x417p (k < 0x12) and remove the unused agent slots.
-function run1D8CB0(m, ctx, p, arg) {
+export function run1D8CB0(m, ctx, p, arg) {
   const flag = new Uint16Array(8); // [WF] MAIN 0x1D8CB7..0x1D8CC9 (stack words)
   for (let s = 0; s < 4; s++) for (let a = 0; a < 8; a++) setU32(m, m.g.x211cec + 32 * s + 4 * a, 0); // [WF] MAIN 0x1D8CCB..0x1D8CF3
   const pr = playerRec(m, p);

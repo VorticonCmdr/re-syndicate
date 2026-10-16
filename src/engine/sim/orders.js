@@ -15,6 +15,7 @@ import { run1C9C90 } from "./ai.js";
 import { random } from "./rng.js";
 import { allocEffect, spawnEffect } from "./objects.js";
 import { leave1DE370 } from "./net.js";
+import { run1D8CB0 } from "./missionstart.js";
 
 // THING = g.x22013e // link words are (record - 0x22013E)
 // PEDS = g.x220140 // pedestrian records, stride 0x5C
@@ -439,8 +440,10 @@ export function order1D9A40(m, ctx, i) {
       m.setU16(ped + 0x2c, w(Y)); // [WF] MAIN 0x1DAE66..0x1DAE6A / 0x1DAEB0..0x1DAEB4
       return done(); // [WF] MAIN 0x1DAE6E / 0x1DAEB8
     }
-    case 0x1daec4: // codes 23, 55: rebuild this player's agents (0x1D8CB0(slot, 2); DD also 0x1E0670 for the local player)
-      throw new Unported(0x1daecc, `order code ${code} (slot ${i}): 0x1D8CB0(slot, 2) (missionstart.js run1D8CB0 is not exported)`);
+    case 0x1daec4: // codes 23, 55: rebuild this player's agents (issued by R+E+S held, 0x1E16D7; live: chord-c14)
+      if (dd) throw new Unported(0x1dd6bc, `DD order code ${code}: 0x1DADC0(slot, 2) and 0x1E34D0 for the local player (not verified)`);
+      run1D8CB0(m, ctx, i, 2); // [WF] MAIN 0x1DAEC4..0x1DAED1: PUSH 2; PUSH slot (DI); CALL 0x1D8CB0
+      return done(); // [WF] MAIN 0x1DAED4
     case 0x1d9a9f: // codes 1, 33: mission start/load (0x1D92E0, missionstart.js)
       throw new Unported(target, `order code ${code} (slot ${i}): mission load 0x1D92E0 runs through missionstart.js`);
     case 0xdd1dd569: // DD code 27

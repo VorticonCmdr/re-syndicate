@@ -21,6 +21,16 @@ export default function (pass, data, { base, build }) {
   if (pass === bomb) return [{ key: "KBD_d", pressed: true }];
   if (pass === bomb + 1) return [{ key: "KBD_d", pressed: false }];
   if (bomb >= 0 && pass > bomb) return null;
+  // AIM_CHORD_AT=<pass,...>: R, E, S one per pass from there, released together 4 passes later (0x1E16D7 -> order 0x17)
+  if ((process.env.AIM_CHORD_AT ?? "").split(",").map(Number).includes(pass) && !release) {
+    later.set(pass + 1, [{ key: "KBD_e", pressed: true }]);
+    later.set(pass + 2, [{ key: "KBD_s", pressed: true }]);
+    later.set(pass + 4, [{ key: "KBD_s", pressed: false }]);
+    later.set(pass + 5, [{ key: "KBD_e", pressed: false }]);
+    later.set(pass + 6, [{ key: "KBD_r", pressed: false }]);
+    release = { at: pass + 7, ev: [] };
+    return [{ key: "KBD_r", pressed: true }];
+  }
   if (later.has(pass)) { const e = later.get(pass); later.delete(pass); return e; }
   if (release && release.at === pass) { const r = release.ev; release = null; return [r].flat(); }
   if (release || pass < 3 || pass % 3) return null;
