@@ -24,6 +24,7 @@ import { indexedDbSaves } from "./saves.js";
 import { ddSavePath } from "../engine/frontend/ddsave.js";
 import { loadSoundBank, DigitalDriver } from "./audio/sound.js";
 import { WebAudioVoice } from "./audio/webaudio.js";
+import { playIntro } from "./intro.js";
 import { MusicDriver, WorkerMusicPlayer, xmiSequences } from "./audio/music.js";
 
 const $ = (id) => document.getElementById(id);
@@ -58,13 +59,67 @@ async function start(useLocal) {
   status("Loading…");
   const data = await loadGameData({ exe: exeBytes, disc, root });
   const audio = $("sound").checked ? await makeAudio(disc, root, exeBytes).catch((e) => { console.warn(e); return null; }) : null;
-  input = new QueueInput();
   if (timer) clearTimeout(timer);
+  // MAIN runs INTRO.EXE during boot (0x1DB590 system()); it writes nothing MAIN reads, so it plays
+  // here first (src/game/intro.js). Any key or click skips it, as in the original.
+  if ($("intro")?.checked ?? true) await runIntro(disc, dir, root, $("sound").checked).catch((e) => console.warn("intro:", e));
+  input = new QueueInput();
   const saves = await indexedDbSaves({ pathOf: build.id === "dd" ? ddSavePath : undefined }); // load/save screen: c:/synd/save/NN.gam kept in IndexedDB
   game = new Game({ ...data, env: new DefaultEnv(), input, audio, saves, render: true, recover: true });
   clock.pacer = clock.dos = performance.now();
   canvas.focus();
   tick();
+}
+
+async function runIntro(disc, dir, root, sound) {
+  const get = (n) => disc.get(`${root}/${n}`);
+  const exe = await disc.raw(`${dir}/INTRO.EXE`);
+  const dat = await get("INTRO.DAT");
+  const font = { tab: await get("MFNT-0.TAB"), dat: await get("MFNT-0.DAT") };
+  let skip = false;
+  const onKey = () => { skip = true; };
+  const onClick = (e) => { if (e.button === 0) skip = true; };
+  window.addEventListener("keydown", onKey);
+  canvas.addEventListener("mousedown", onClick);
+  // audio: ISNDS sample banks (one voice) and INTRO.XMI on the SAMPLE.AD bank
+  let ctx = null, voice = null, music = null, banks = [];
+  if (sound) {
+    ctx = new AudioContext();
+    ctx.resume().catch(() => {});
+    voice = new WebAudioVoice(ctx);
+    for (const n of [0, 1]) banks[n] = loadSoundBank(`isnds-${n}`, await get(`ISNDS-${n}.TAB`), await get(`ISNDS-${n}.DAT`));
+    try {
+      const xmi = await get("INTRO.XMI");
+      music = new WorkerMusicPlayer(ctx, { xmi, bank: await get("SAMPLE.AD"), createWorker: () => new Worker(new URL("../music-worker.js", import.meta.url), { type: "module" }) });
+    } catch (e) { console.warn("intro music off:", e); }
+  }
+  let bank = 0;
+  const px32 = new Uint32Array(image.data.buffer);
+  const host = {
+    draw(px, rgb, blank) {
+      const pal = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) pal[i] = blank ? 0xff000000 : (0xff000000 | (rgb[i * 3 + 2] << 16) | (rgb[i * 3 + 1] << 8) | rgb[i * 3]);
+      for (let y = 0; y < 480; y++) {
+        const sy = Math.floor((y * 200) / 480);
+        for (let x = 0; x < 640; x++) px32[y * 640 + x] = pal[px[sy * 320 + (x >> 1)]];
+      }
+      c2d.putImageData(image, 0, 0);
+    },
+    wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+    skipped: () => skip,
+    bank: (n) => { bank = n; },
+    sample: (n) => { const smp = banks[bank]?.samples[n]; if (voice && smp) voice.start(smp); },
+    stopSample: () => voice?.stop(),
+    music: (seq) => music?.start(seq, true), // INTRO.XMI sequence 0 loops (X at frame 929 stops it)
+    stopMusic: () => music?.stop(),
+  };
+  try { await playIntro({ exe, dat, font, lang: 0, host }); }
+  finally {
+    window.removeEventListener("keydown", onKey);
+    canvas.removeEventListener("mousedown", onClick);
+    music?.stop?.();
+    ctx?.close?.();
+  }
 }
 
 async function makeAudio(disc, root, exe) {
