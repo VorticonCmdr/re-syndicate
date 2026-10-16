@@ -5,6 +5,7 @@
 // per pass. Mouse input is already in the data region at the sync point.
 // Excluded: dead stack and interrupt-owned timer state (ledger).
 //   node tools/replay-pass.js <trace-dir>... [--image <cd>] [--root SYNDICAT/DATA]
+import "./lib/memgz.js"; // gzipped trace snapshots (*.mem.gz)
 import { readFile } from "node:fs/promises";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mainImage } from "../src/engine/exe.js";

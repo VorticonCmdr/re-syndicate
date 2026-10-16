@@ -5,6 +5,7 @@
 // conformance"); nothing else is filtered.
 //   node tools/replay-segment.js <trace-dir> <from-hex> <to-hex> <module.js> <export> [--image <cd>] [--root SYNDICAT/DATA]
 // The export is called as fn(machine, ctx), ctx from src/engine/sim/step.js context().
+import "./lib/memgz.js"; // gzipped trace snapshots (*.mem.gz)
 import { readFile, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";

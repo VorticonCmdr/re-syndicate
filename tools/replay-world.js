@@ -5,6 +5,7 @@
 // no ownership filter and no overlay: every differing byte is reported, except
 // dead stack below the caller's ESP and interrupt-owned timer state.
 //   node tools/replay-world.js <trace-dir>... [--exe <MAIN.EXE>] [--image <cd>] [--root SYNDICAT/DATA]
+import "./lib/memgz.js"; // gzipped trace snapshots (*.mem.gz)
 import { readFile, readdir } from "node:fs/promises";
 import { mainImage } from "../src/engine/exe.js";
 import { Machine, DATA_ADDRESS } from "../src/engine/sim/machine.js";

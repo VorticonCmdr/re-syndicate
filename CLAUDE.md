@@ -48,6 +48,7 @@ node tools/oracle-menu.js <schedule.json> <dir> [--dump-frames] [--frames] [--un
 node tools/menu-inputs.js <dir> > <dir>/inputs.json # extract a recording's environment inputs
 node tools/oracle-trace.js N <dir> --poke tools/pokes/x.js  # live: inject test input (e.g. order slots) before each pass dump
 node tools/replay-segment.js <trace> <from> <to> <module.js> <export>   # offline: whole-region check of any one mission-loop call
+node tools/compress-traces.js [dir ...]            # gzip trace snapshots/level dumps (*.mem/*.bin -> .gz, verified); tools read them transparently (tools/lib/memgz.js, loaded via .npmrc)
 node tools/le-flatten.js game/exe/MAIN.EXE game/flat/MAIN.canon.bin 1=0x1C4030 2=0x204030 3=0x190B90 4=0x218030
 ```
 

@@ -38,6 +38,7 @@
 // configureFrame 0x1CB7D9, loadSaveFrame 0x1DAFD8; menu5 on) are replayed one
 // loop iteration per stop (runtime per-iteration path, menus.js); older ones
 // keep the atomic main-menu segment (screens.js mainMenuSegment).
+import "./lib/memgz.js"; // gzipped trace snapshots (*.mem.gz)
 import { readFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { Disc } from "../src/disc.js";
