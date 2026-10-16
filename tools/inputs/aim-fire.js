@@ -26,6 +26,17 @@ export default function (pass, data, { base, build }) {
       if (mx >= 0x90 && mx < 0x270 && my >= 16 && my < 0x180) c.push([mx, my]);
     }
   }
+  // vehicles (+0x18 == 2: left click = get in) and loose items (+0x18 == 4: left click = pick up)
+  let leftTarget = false;
+  if (!c.length && rnd(3) === 0) {
+    const want = rnd(2) === 0 ? 2 : 4;
+    for (let a = g.peds; a < end; a += 0x5c) {
+      if (u8(a + 0x18) !== want) continue;
+      const [mx, my] = project(a);
+      if (mx >= 0x90 && mx < 0x270 && my >= 16 && my < 0x180) c.push([mx, my]);
+    }
+    leftTarget = c.length > 0;
+  }
   if (!c.length) for (let a = g.peds + 8 * 0x5c; a < end; a += 0x5c) {
     if (u8(a + 0x18) !== 1 || (u8(a + 0x0b) & 1)) continue;
     const [mx, my] = project(a);
@@ -33,7 +44,7 @@ export default function (pass, data, { base, build }) {
   }
   if (!c.length) return null;
   const [x, y] = c[rnd(c.length)];
-  const button = pass % 25 === 0 ? "left" : "right";
+  const button = leftTarget || pass % 25 === 0 ? "left" : "right";
   release = { at: pass + 1 + rnd(3), ev: { type: "mouse_button", button, pressed: false } };
   return [{ type: "mouse_move", x_abs: x, y_abs: y }, { type: "mouse_button", button, pressed: true }];
 }
