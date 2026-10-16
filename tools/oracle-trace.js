@@ -50,6 +50,9 @@ const SEQ_STATUS = B.seq;
 // --input-module m.js: default export (pass, data, {base, build}) -> dosbox input events or null,
 // called at every sync point with the dumped data region (test input computed from live state).
 const carry = []; // input refused with 409, posted at the next pass
+// TRACE_GZIP=1: write the snapshots/level dumps gzipped (*.gz; tools/lib/memgz.js reads them transparently)
+const { gzipSync } = await import("node:zlib");
+const writeSnap = (path, bytes) => (process.env.TRACE_GZIP ? writeFile(`${path}.gz`, gzipSync(bytes)) : writeFile(path, bytes));
 const inputModuleAt = args.indexOf("--input-module");
 const inputModule = inputModuleAt >= 0 ? (await import(new URL(args.splice(inputModuleAt, 2)[1], `file://${process.cwd()}/`).href)).default : null;
 const pokeAt = args.indexOf("--poke");
@@ -132,9 +135,9 @@ for (let pass = 0; pass < Number(count); pass++) {
     }
     // World-update dumps belong to the pass whose sync point comes next.
     if (world && (waited.linear_eip === PRE || waited.linear_eip === POST))
-      await writeFile(`${out}/pass${String(pass).padStart(4, "0")}.${waited.linear_eip === PRE ? "pre" : "post"}.mem`, await dumpData());
+      await writeSnap(`${out}/pass${String(pass).padStart(4, "0")}.${waited.linear_eip === PRE ? "pre" : "post"}.mem`, await dumpData());
     else if (points.includes(waited.linear_eip))
-      await writeFile(`${out}/pass${String(pass).padStart(4, "0")}.${waited.linear_eip.toString(16)}.mem`, await dumpData());
+      await writeSnap(`${out}/pass${String(pass).padStart(4, "0")}.${waited.linear_eip.toString(16)}.mem`, await dumpData());
   }
   lastStop = status.stop.stop_id;
   let data = new Uint8Array(await (await call("GET", `/memory/${DATA}/${DATA_END - DATA}`)).arrayBuffer());
@@ -145,16 +148,16 @@ for (let pass = 0; pass < Number(count); pass++) {
     if (poked?.length) data = new Uint8Array(await (await call("GET", `/memory/${DATA}/${DATA_END - DATA}`)).arrayBuffer());
   }
   const block = data.subarray(BLOCK - DATA, BLOCK - DATA + SIZE);
-  await writeFile(`${out}/pass${String(pass).padStart(4, "0")}.mem`, data);
+  await writeSnap(`${out}/pass${String(pass).padStart(4, "0")}.mem`, data);
   const hash = createHash("sha256").update(block).digest("hex");
   if (frames) {
     const png = new Uint8Array(await (await call("GET", "/video/frame?format=png&mode=raw")).arrayBuffer());
-    await writeFile(`${out}/pass${String(pass).padStart(4, "0")}.png`, png);
+    await writeSnap(`${out}/pass${String(pass).padStart(4, "0")}.png`, png);
     const back = new DataView(data.buffer, data.byteOffset).getUint32(B.backPtr - DATA, true);
     const backBytes = new Uint8Array(await (await call("GET", `/memory/${back}/${640 * 480}`)).arrayBuffer());
-    await writeFile(`${out}/pass${String(pass).padStart(4, "0")}.back`, backBytes);
+    await writeSnap(`${out}/pass${String(pass).padStart(4, "0")}.back`, backBytes);
   }
-  await writeFile(`${out}/pass${String(pass).padStart(4, "0")}.bin`, block);
+  await writeSnap(`${out}/pass${String(pass).padStart(4, "0")}.bin`, block);
   // Live registers (a snapshot restore may have changed them since the stop).
   const cpu = await json("GET", "/cpu/state");
   const ebx = cpu.ebx ?? cpu.registers?.ebx ?? status.stop.registers.ebx;
