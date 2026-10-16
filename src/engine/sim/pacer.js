@@ -50,11 +50,14 @@ export function run1CC840(machine, ctx, arg = 1008) {
 
   // DD 0x1CE055..0x1CE05C: with [0x214B75] set, DD skips only the wait, still updates the hour and
   // runs its own calendar at 0x1CE227 (not ported). With it clear, DD 0x1CDFB0 matches this path.
-  if (m.build.id === "dd" && m.u8(m.g.x214b75) !== 0) throw new Unported(0x1ce05c, "DD pacer with [0x214B75] set (DD address)");
-  if (m.u8(m.g.x214b75) !== 0) return calendarAlt(m, esi, edi); // [WF] MAIN 0x1CC8E5..0x1CC8EC -> 0x1CCB04
+  // DD network game: the wait and the tick-byte reset are skipped ([STATIC] DD 0x1CE055..0x1CE05C ->
+  // 0x1CE07F), the hour update is shared, and the calendar at 0x1CE227 is the single-player one
+  // (rollover at arg - 1) without the daily country update ([STATIC] DD 0x1CE0FD -> 0x1CE227..0x1CE2C6).
+  const ddNet = m.build.id === "dd" && m.u8(m.g.x214b75) !== 0;
+  if (!ddNet && m.u8(m.g.x214b75) !== 0) return calendarAlt(m, esi, edi); // [WF] MAIN 0x1CC8E5..0x1CC8EC -> 0x1CCB04
 
   // [WF] MAIN 0x1CC8F2..0x1CC909: busy wait on 0x214B80 (real time, not modelled)
-  m.setU8(m.g.x214b80, 0); // [WF] MAIN 0x1CC90B..0x1CC90D
+  if (!ddNet) m.setU8(m.g.x214b80, 0); // [WF] MAIN 0x1CC90B..0x1CC90D; DD network: skipped (0x1CE077..0x1CE079 not reached)
   let r = rec(m);
   // [WF] MAIN 0x1CC92A..0x1CC948: hour = [rec+4] / (arg / 24), unsigned 32-bit DIVs
   const per = Math.trunc(esi / 24);
@@ -93,6 +96,7 @@ export function run1CC840(machine, ctx, arg = 1008) {
     m.setU16(r + 8, 1);
     m.setU16(r + 10, (m.u16(r + 10) + 1) & 0xffff);
   }
+  if (ddNet) return ret; // [STATIC] DD 0x1CE23E..0x1CE28D: day/year only ([0x20CB7C] unchanged)
   setU32(m, m.g.x209334, edi); // [WF] MAIN 0x1CC9F4
   // [WF] MAIN 0x1CCA00..0x1CCA85: daily country update for the 50 countries
   for (let i = 0; i < 50; i++) {

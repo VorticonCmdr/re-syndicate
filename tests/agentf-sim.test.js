@@ -41,7 +41,7 @@ test("DD pause is skipped with the network flag set", () => {
   const m = machine(dd);
   ready(m);
   m.setU8(m.g.x214b75, 1);
-  assert.throws(() => run1C4610(m, { isrWait: () => assert.fail("no pause") }), (e) => e.address === 0x1c5f2e);
+  run1C4610(m, { isrWait: () => assert.fail("no pause") }); // network objective check (DD 0x1C5F2E) runs, no pause
   const n = machine(dd);
   ready(n);
   const keys = [0, 1, 0];

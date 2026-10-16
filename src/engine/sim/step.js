@@ -7,6 +7,7 @@ import { Mem as PedMem, createContext as pedContext, pedUpdate } from "./peds.js
 import { tailContext, worldTail } from "./tail/index.js";
 import { run1D9590, run1C9B40 } from "./orders.js";
 import { run1D95B0 } from "./net.js";
+import { order1D9A40 } from "./orders.js";
 import { run1E08B0, run1EC920 } from "./passhead.js";
 import { mouseEvent } from "./input.js";
 import { keyEvent } from "../frontend/title.js";
@@ -216,6 +217,20 @@ export function passHead(machine, ctx, options = {}) {
   if (machine.u8(machine.g.x214b75) === 0) {
     run1D9590(machine, ctx);
     run1C9B40(machine, ctx); // [WF] MAIN 0x1C426F (0x1C4268 JMP skips it after 0x1D95B0)
+  } else if (machine.build.id === "dd") {
+    // DD network orders 0x1DBA00 ([STATIC] DD 0x1C5AAA..0x1C5AB8: then past 0x1CB360): the exchange
+    // 0x1E04F0 (transport: ctx.netDD.exchange writes the peers' received 25-byte records into their
+    // slots), a desync check (a peer slot whose word +0x13 differs from mine: white palette flash
+    // 0x206DEC, host side), then 0x1DBD50 for all 8 slots ([STATIC] DD 0x1DBA00..0x1DBA86).
+    if (!ctx.netDD) unported("0x1DBA00", machine);
+    else {
+      ctx.netDD.exchange(machine); // [STATIC] DD 0x1DBA02
+      const O = machine.build.order, me = machine.i16(machine.g.x214b46);
+      const word13 = (p) => machine.u16(machine.g.x214604 + O.stride * p + 0x13);
+      for (let p = 0; p < 8; p++) // [STATIC] DD 0x1DBA09..0x1DBA6B
+        if (word13(me) !== word13(p) && ctx.netDD.isPeer(p)) ctx.netDD.desync?.(p); // 0x1E0500(p), then 0x206DEC(0, 0x3F, 0x3F, 0x3F)
+      for (let p = 0; p < 8; p++) order1D9A40(machine, ctx, p); // [STATIC] DD 0x1DBA6D..0x1DBA82 (0x1DBD50)
+    }
   } else if (ctx.net) run1D95B0(machine, ctx); // [WF] MAIN 0x1C4263 network orders (src/engine/sim/net.js); no 0x1C9B40
   else unported("0x1D95B0", machine);
   // World update 0x1DD280 [STATIC]. DD runs it only while [0x214B2C] & 1 still holds after the

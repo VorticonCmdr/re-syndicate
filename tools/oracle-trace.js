@@ -49,6 +49,7 @@ const SEQ_STATUS = B.seq;
 // the pass dump already contains the poked bytes (per-pass replay stays valid).
 // --input-module m.js: default export (pass, data, {base, build}) -> dosbox input events or null,
 // called at every sync point with the dumped data region (test input computed from live state).
+const carry = []; // input refused with 409, posted at the next pass
 const inputModuleAt = args.indexOf("--input-module");
 const inputModule = inputModuleAt >= 0 ? (await import(new URL(args.splice(inputModuleAt, 2)[1], `file://${process.cwd()}/`).href)).default : null;
 const pokeAt = args.indexOf("--poke");
@@ -162,10 +163,12 @@ for (let pass = 0; pass < Number(count); pass++) {
   seq = [];
   // --input-module: input computed from the live state at this sync point (e.g. aimed fire).
   const dyn = inputModule ? await inputModule(pass, data, { base: DATA, build: B }) : null;
-  const events = [...(schedule[pass] ?? []), ...(dyn ?? [])];
+  const events = [...carry.splice(0), ...(schedule[pass] ?? []), ...(dyn ?? [])];
   if (events.length) {
-    await call("POST", "/input/sequence", { events });
-    rows.at(-1).input = events;
+    // A replay still playing (a release with delay_ms, network passes run faster) refuses new input
+    // with 409: carry the events to the next pass instead of failing.
+    try { await call("POST", "/input/sequence", { events }); rows.at(-1).input = events; }
+    catch (e) { if (!/: 409$/.test(e.message)) throw e; carry.push(...events); rows.at(-1).inputDeferred = true; }
   }
   await writeFile(`${out}/trace.json`, JSON.stringify(rows, null, 2)); // incremental: survives an aborted run
   console.log(`${pass}\trng=${rows.at(-1).rng}\tebx=${rows.at(-1).ebx}\t${hash.slice(0, 16)}${rows.at(-1).input ? "\tinput" : ""}`);

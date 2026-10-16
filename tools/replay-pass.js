@@ -6,7 +6,7 @@
 // Excluded: dead stack and interrupt-owned timer state (ledger).
 //   node tools/replay-pass.js <trace-dir>... [--image <cd>] [--root SYNDICAT/DATA]
 import { readFile } from "node:fs/promises";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mainImage } from "../src/engine/exe.js";
 import { Machine } from "../src/engine/sim/machine.js";
 import { step, context } from "../src/engine/sim/step.js";
@@ -120,6 +120,23 @@ for (const dir of args) {
       return v;
     };
     machine.view.setUint32(TICK - DATA_ADDRESS, tickAfter, true);
+    // DD multiplayer: the records received by the exchange 0x1E04F0, from the trace's dump right after
+    // it (oracle-trace --points 0x1dba07): every slot but mine is copied (test input from the oracle).
+    const netDump = `${dir}/pass${String(k + 1).padStart(4, "0")}.1dba07.mem`;
+    if (existsSync(netDump)) {
+      const nd = new Uint8Array(readFileSync(netDump));
+      ctx.netDD = {
+        exchange(m) {
+          const O = m.build.order, me = m.i16(m.g.x214b46);
+          for (let p = 0; p < 8; p++) if (p !== me) {
+            const a = m.g.x214604 + O.stride * p - DATA_ADDRESS;
+            machine.bytes.set(nd.subarray(a, a + O.stride), a);
+          }
+        },
+        isPeer: (p) => p !== machine.i16(machine.g.x214b46),
+        desync(p) { throw new Error(`desync flash for slot ${p} (record +0x13 differs)`); },
+      };
+    } else delete ctx.netDD;
     try {
       step(machine, ctx, { loop: rows[k + 1].ebx, prevLoop: rows[k].ebx, ail, mouse: rows[k + 1].mouseEvents ?? [], keys: rows[k + 1].keyEvents ?? [] });
     } catch (error) {

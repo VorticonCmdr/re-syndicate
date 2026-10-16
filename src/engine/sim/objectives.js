@@ -43,7 +43,7 @@ export function run1C4610(m, ctx) {
   if (m.u8(m.g.x2122cd) !== 0 && !(m.build.id === "dd" && m.u8(m.g.x214b75) !== 0)) pause1C4624(m, ctx);
   // DD 0x1C5EA0: the single-player path (0x1C6078..) matches this one but for strides and register
   // allocation ([WF] static diff); the [0x214B75] path 0x1C5F2E..0x1C6077 is new and not ported.
-  if (m.build.id === "dd" && m.u8(m.g.x214b75) !== 0) throw new Unported(0x1c5f2e, "DD objective check with [0x214B75] set (DD address)");
+  if (m.build.id === "dd" && m.u8(m.g.x214b75) !== 0) return netCheckDD(m, ctx);
   if (m.u8(m.g.x214b75) !== 0) { // [WF] MAIN 0x1C467A
     if (m.i16(m.g.x214b3c) <= 1) // [WF] MAIN 0x1C4683..0x1C468B (JG signed -> exit)
       // BUILD: stride
@@ -239,6 +239,37 @@ function lose1C44F0(m, ctx) {
 // the network flag clear (DD 0x1E3118..0x1E3148) is base 0x1E0310 (tables 0x20BCD4/0x20BCE0 =
 // g.x208498/x2084a4); its network branch uses other tables. (DD 0x1C5DE0, the silent variant without
 // the sound and the [0x20CBAC] store, is called only from the network block at 0x1C5FD7.)
+// DD 0x1C5F2E..0x1C6077: the objective check of a network game ([0x214B75] set). Instead of ending
+// the loop it sets the local player's order code to 2 (leave, executed through the exchange) when
+// ESC is down, or once the lost mission's song/timer ran out, or after SPACE/ESC at the end; it
+// does not run the objective table. [STATIC] DD addresses; live: game/traces/mp2-* (ledger).
+function netCheckDD(m, ctx) {
+  const O = m.build.order, me = m.i16(m.g.x214b46);
+  const myCode = (m.g.x214604 + O.code + O.stride * me) >>> 0; // [STATIC] DD 0x1C5F46..0x1C5F56 (0x21DA6C + 25 me)
+  const elapsed = (u32(m, m.g.x214b08) - u32(m, m.g.x21037c)) >>> 0; // [STATIC] DD 0x1C5F13..0x1C5F24
+  const bl = m.u8(m.g.x214b2c); // [STATIC] DD 0x1C5F2E
+  if (!(bl & 6)) { // [STATIC] DD 0x1C5F34..0x1C5F37
+    if (m.u8(m.g.x2122b5) !== 0) { m.setU8(myCode, 2); return; } // [STATIC] DD 0x1C5F3D..0x1C5F5E (ESC)
+    const pr = m.g.x2124cc + m.build.player.stride * me; // [STATIC] DD 0x1C5F63..0x1C5F70 (+0xB5 first agent)
+    const first = m.g.x220140 + PED_SIZE * m.u8(pr + 0xb5);
+    let dead = 0;
+    for (let p = first; p >>> 0 < (m.g.x220140 + PED_SIZE * (m.u8(pr + 0xb5) + 4)) >>> 0; p += PED_SIZE) // [STATIC] DD 0x1C5F8C..0x1C5FBD
+      if (m.u8(p + 0xb) & 1) dead++;
+    if ((dead & 0xffff) === 4) lose1C44F0(m, ctx); // [STATIC] DD 0x1C5FBF..0x1C5FC5 (0x1C5D50 = base 0x1C44F0)
+    if (m.u8(m.g.x214b28) !== 0) throw new Unported(0x1c5fd7, "DD network mission won (0x1C5DE0, 0x1E30E0 network texts)"); // [STATIC] DD 0x1C5FCA..0x1C5FD7
+    return;
+  }
+  if (bl & 4) { // [STATIC] DD 0x1C5FE4..0x1C6014: lost: leave after the song (or 0x240 ticks without music)
+    const over = m.u8(m.g.x214b79) === 0 ? elapsed > 0x240 : u32(m, m.g.x210384) === 0;
+    if (over) m.setU8(myCode, 2);
+  }
+  const bh = m.u8(m.g.x214b2c); // [STATIC] DD 0x1C601C
+  if (!(bh & 2) && !(bh & 4)) return; // [STATIC] DD 0x1C6022..0x1C602A
+  if (m.u8(m.g.x2122ed) === 0 && m.u8(m.g.x2122b5) === 0) return; // [STATIC] DD 0x1C6030..0x1C6040
+  while (m.u8(m.g.x2122ed) === 1 || m.u8(m.g.x2122b5) === 1) // [STATIC] DD 0x1C6046..0x1C6056 (spin until released)
+    if (!ctx?.isrWait?.()) throw new Unported(0x1c6048, "network objective check spins until SPACE/ESC are released; no key event supplied");
+  m.setU8(myCode, 2); // [STATIC] DD 0x1C6058..0x1C6068
+}
 function win1C4540(m, ctx) {
   if (m.u8(m.g.x214b2c) & 6) return; // [STATIC] MAIN 0x1C4540..0x1C4547; [WF] DD 0x1C5DA0..0x1C5DA7
   if (m.build.id === "dd" && m.u8(m.g.x214b75) !== 0) throw new Unported(0x1e30eb, "DD mission won with the network flag (0x1E30E0 network texts)"); // [WF] DD 0x1E30E2..0x1E30E9
