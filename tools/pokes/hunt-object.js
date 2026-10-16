@@ -4,9 +4,16 @@ import { readFileSync } from "node:fs";
 // (+0x19) is in HUNT_STATES (default 11,28) and fires at it once close, so the object-shot and
 // hit-area cases for those states get recorded. Codes 3 (walk) and 8 (fire at x, y, z) are [PROVEN]
 // (aim traces). Things come from the 128x128 grid (heads 0x21813E, things 0x22013E + handle).
-const DATA = 0x204030, SLOT = 0x214604, AGENT = 0x220140;
+const DATA = 0x204030, SLOT = 0x214604;
 const route = process.env.HUNT_ROUTE ? JSON.parse(readFileSync(process.env.HUNT_ROUTE, "utf8")).waypoints : null;
-let wp = 0, armed = 0, firing = 0;
+let wp = 0, armed = 0, firing = 0, stall = 0, lastX = 0, lastY = 0, lastAgent = 0;
+// handle of the agent's first carried gun (not the persuadertron, type 0), 0 if none
+function firstGun(d, agent) {
+  const handle = (agent - 0x22013e) & 0xffff;
+  for (let w = 0x2296a0; w < 0x22dea0; w += 0x24)
+    if (d[w + 0x18 - 0x204030] !== 0 && (d[w + 0x20 - 0x204030] | (d[w + 0x21 - 0x204030] << 8)) === handle && d[w + 0x19 - 0x204030] !== 0) return (w - 0x22013e) & 0xffff;
+  return 0;
+}
 const states = new Set((process.env.HUNT_STATES ?? "11,28").split(",").map(Number));
 const u8 = (d, a) => d[a - DATA], u16 = (d, a) => d[a - DATA] | (d[a + 1 - DATA] << 8);
 const order = (code, x, y, z) => {
@@ -17,6 +24,8 @@ const order = (code, x, y, z) => {
 };
 export default function (pass, d) {
   if (pass < 2 || u8(d, SLOT + 0xd) !== 0) return null; // previous order not consumed yet
+  // the selected agent of player 0 (record 0x2124CC: +0xB5 first agent, +0xB6 selected offset): it may die
+  const AGENT = 0x220140 + 0x5c * ((u8(d, 0x2124cc + 0xb5) + ((u8(d, 0x2124cc + 0xb6) << 24) >> 24)) | 0);
   const ax = u16(d, AGENT + 4), ay = u16(d, AGENT + 6);
   let best = null, bestD = Infinity;
   for (let cell = 0; cell < 0x4000; cell++)
@@ -28,10 +37,37 @@ export default function (pass, d) {
     }
   if (!best) return null;
   const x = u16(d, best + 4), y = u16(d, best + 6), z = u16(d, best + 8);
+  // HUNT_DEFEND: an armed pedestrian (+0x44 held weapon) outside the team within 0x700 is shot first
+  if (process.env.HUNT_DEFEND && pass % 3 === 0) {
+    const team0 = 0x220140 + 0x5c * u8(d, 0x2124cc + 0xb5);
+    let foe = 0, fd = 0x700;
+    for (let p = 0x220140; p < 0x220140 + 0x5c * 256; p += 0x5c) {
+      if (u8(d, p + 0x18) !== 1 || (u8(d, p + 0xb) & 1) || u16(d, p + 0x44) === 0) continue;
+      if (p >= team0 && p < team0 + 4 * 0x5c) continue;
+      const dd = Math.abs(u16(d, p + 4) - ax) + Math.abs(u16(d, p + 6) - ay);
+      if (dd < fd) { fd = dd; foe = p; }
+    }
+    if (foe) {
+      if (u16(d, AGENT + 0x44) === 0) { const w = firstGun(d, AGENT); if (w) return order(7, w, 0, 0); }
+      return order(8, u16(d, foe + 4), u16(d, foe + 6), (u16(d, foe + 8) + 0x80) & 0xffff);
+    }
+  }
+  if (route && AGENT !== lastAgent) { // a new selected agent: resume from its nearest waypoint
+    lastAgent = AGENT;
+    let bi = 0, bd = Infinity;
+    route.forEach((w, i) => { const dd = Math.abs(w.x - ax) + Math.abs(w.y - ay); if (dd < bd) { bd = dd; bi = i; } });
+    wp = bi;
+  }
   if (route && wp < route.length && bestD > 1400) { // HUNT_ROUTE: follow the precomputed waypoints (tools/route-headless.js)
     const w = route[wp];
-    if (Math.abs(w.x - ax) + Math.abs(w.y - ay) < 0x180) { wp++; return null; }
-    return pass % 10 === 2 ? order(3, w.x, w.y, w.z) : null;
+    if (Math.abs(w.x - ax) + Math.abs(w.y - ay) < 0x180) { wp++; stall = 0; return null; }
+    if (pass % 10 !== 2) return null;
+    // no movement over three re-issued orders: skip to the next waypoint
+    stall = Math.abs(ax - lastX) + Math.abs(ay - lastY) < 0x20 ? stall + 1 : 0;
+    lastX = ax; lastY = ay;
+    if (stall >= 3 && wp + 1 < route.length) { wp++; stall = 0; }
+    const v = route[wp];
+    return order(3, v.x, v.y, v.z);
   }
   if (bestD > 1400) { // walk toward it; HUNT_HOP=<units>: in short hops (one long order sticks on walls in mission 36)
     const hop = Number(process.env.HUNT_HOP ?? 0);
