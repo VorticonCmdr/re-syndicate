@@ -457,6 +457,17 @@ async function run(label, dir, { startSeq = null, start = null, drop = null, sto
   const startOpt = start ? { machine: start.machine ?? new Machine(rec.dump(row0), { build }), ...start } : null;
   if (startOpt && startOpt.phase === "enter" && startOpt.state === null) startOpt.state = rec.u32(rec.dump(row0), row0.esp + 4); // [ESP+4] at 0x1EBF20
   const game = new Game({ ...data, env: rec.env, input: rec.input, onSync, start: startOpt });
+  // In-pass reads of the ISR-owned 72 Hz counter [0x214B08] (mission won 0x1C4560 / lost 0x1C4513 copy
+  // it to [0x21037C]): environment input, taken from the next recorded dump that holds the copy.
+  game.ctx.tickAt = (site) => {
+    if (site !== 0x1c4513 && site !== 0x1c4560) return undefined;
+    for (let k = rec.pos + 1; k < rec.stops.length; k++) {
+      const row = rec.stops[k];
+      if (!row.file) continue;
+      return rec.u32(rec.dump(row), build.g.x21037c);
+    }
+    return undefined;
+  };
   let end = null;
   for (;;) {
     try { if (game.step()?.quit) { end = "QUIT the front end returned quit (0x1C4221 AL = 1; main shutdown not modelled)"; break; } } catch (e) {
