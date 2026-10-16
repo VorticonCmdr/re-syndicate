@@ -30,7 +30,7 @@ const untilAt = args.indexOf("--until");
 const [untilName, untilHit] = untilAt >= 0 ? args.splice(untilAt, 2)[1].split(":") : ["pass0", "1"];
 const [schedulePath, out] = args.filter((a) => !a.startsWith("--"));
 const schedule = JSON.parse(await readFile(schedulePath, "utf8"));
-const api = "http://127.0.0.1:8386/api/v1";
+const api = `http://127.0.0.1:${process.env.DOSBOX_PORT ?? 8386}/api/v1`; // DOSBOX_PORT: a second instance (multiplayer oracle)
 const DATA = B.data, DATA_END = B.dataEnd; // base 0x204030..0x234662
 const BACK = BUILDS[B.id].g.x209398; // back-buffer pointer (DD 0x20CBE8, addrmap fixup-votes 44/44)
 const POINTS_BASE = {
