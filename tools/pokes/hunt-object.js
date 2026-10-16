@@ -6,9 +6,9 @@ import { BUILDS } from "../../src/engine/builds.js";
 // (+0x19) is in HUNT_STATES (default 11,28) and fires at it once close, so the object-shot and
 // hit-area cases for those states get recorded. Codes 3 (walk) and 8 (fire at x, y, z) are [PROVEN]
 // (aim traces). Things come from the 128x128 grid (heads 0x21813E, things 0x22013E + handle).
-let DATA = 0x204030, A = (a) => a, O = { stride: 14, x: 0, y: 2, z: 4, code: 0xd };
+let DATA = 0x204030, A = (a) => a, O = { stride: 14, x: 0, y: 2, z: 4, code: 0xd }, ME = 0, PREC = 0;
 const route = process.env.HUNT_ROUTE ? JSON.parse(readFileSync(process.env.HUNT_ROUTE, "utf8")).waypoints : null;
-let wp = 0, armed = 0, firing = 0, stall = 0, lastX = 0, lastY = 0, lastAgent = 0;
+let routeOriented = false, wp = 0, armed = 0, firing = 0, stall = 0, lastX = 0, lastY = 0, lastAgent = 0;
 // handle of the agent's first carried gun (not the persuadertron, type 0), 0 if none
 function firstGun(d, agent) {
   const handle = (agent - A(0x22013e)) & 0xffff;
@@ -23,24 +23,30 @@ const order = (code, x, y, z) => { // player 0's order slot: only the code and x
   const b = new Uint8Array(hi - lo + 1);
   b.set([x & 0xff, (x >> 8) & 0xff], O.x - lo); b.set([y & 0xff, (y >> 8) & 0xff], O.y - lo); b.set([z & 0xff, (z >> 8) & 0xff], O.z - lo);
   b[O.code - lo] = code;
-  return [{ address: A(0x214604) + lo, bytes: b }];
+  return [{ address: A(0x214604) + O.stride * ME + lo, bytes: b }]; // the local player's slot
 };
 export default function (pass, d, { base, build } = {}) {
   const id = build?.id ?? "base", g = BUILDS[id].g;
   DATA = base ?? 0x204030; A = (a) => g[`x${a.toString(16)}`] ?? a; O = BUILDS[id].order ?? O;
+  ME = (u8(d, A(0x214b46)) | (u8(d, A(0x214b46) + 1) << 8)) << 16 >> 16; // the local player (login order decides)
+  PREC = A(0x2124cc) + BUILDS[id].player.stride * ME;
   if (process.env.HUNT_REFILL) { // test input: an emptied weapon (+0x14 < 0) of player 0's team gets 50 rounds
     // back. In a network game it must run on every instance at the same pass (identical states give
     // identical pokes; applied on one side only it breaks lockstep), hence player 0's team, not "mine".
-    const t0 = A(0x220140) + 0x5c * u8(d, A(0x2124cc) + 0xb5);
-    const handles = [0, 1, 2, 3].map((k) => (t0 + 0x5c * k - A(0x22013e)) & 0xffff);
+    const nPl = id === "dd" ? Math.max(1, (u16(d, 0x20c8c2) << 16) >> 16) : 1; // DD net-layer player count [0x20C8C2]
+    const handles = [];
+    for (let pl = 0; pl < nPl; pl++) { // every network player's team (not "mine": identical on every instance)
+      const t0 = A(0x220140) + 0x5c * u8(d, A(0x2124cc) + BUILDS[id].player.stride * pl + 0xb5);
+      for (let k = 0; k < 4; k++) handles.push((t0 + 0x5c * k - A(0x22013e)) & 0xffff);
+    }
     for (let w = A(0x2296a0); w < A(0x22dea0); w += 0x24)
       if (u8(d, w + 0x18) !== 0 && handles.includes(u16(d, w + 0x20)) && ((u16(d, w + 0x14) << 16) >> 16) < 0)
         return [{ address: w + 0x14, bytes: Uint8Array.of(50, 0) }];
   }
   if (process.env.HUNT_PASSIVE) return null; // refill only (the other network instance)
-  if (pass < 2 || u8(d, A(0x214604) + O.code) !== 0) return null; // previous order not consumed yet
+  if (pass < 2 || u8(d, A(0x214604) + O.stride * ME + O.code) !== 0) return null; // previous order not consumed yet
   // the selected agent of player 0 (record 0x2124CC: +0xB5 first agent, +0xB6 selected offset): it may die
-  const AGENT = A(0x220140) + 0x5c * ((u8(d, A(0x2124cc) + 0xb5) + ((u8(d, A(0x2124cc) + 0xb6) << 24) >> 24)) | 0);
+  const AGENT = A(0x220140) + 0x5c * ((u8(d, PREC + 0xb5) + ((u8(d, PREC + 0xb6) << 24) >> 24)) | 0); // my selected agent
   const ax = u16(d, AGENT + 4), ay = u16(d, AGENT + 6);
   let best = null, bestD = Infinity;
   if (process.env.HUNT_AGENTS) { // network game: the nearest live agent of another player's team
@@ -67,7 +73,7 @@ export default function (pass, d, { base, build } = {}) {
   const x = u16(d, best + 4), y = u16(d, best + 6), z = u16(d, best + 8);
   // HUNT_DEFEND: an armed pedestrian (+0x44 held weapon) outside the team within 0x700 is shot first
   if (process.env.HUNT_DEFEND && pass % 3 === 0) {
-    const team0 = A(0x220140) + 0x5c * u8(d, A(0x2124cc) + 0xb5);
+    const team0 = A(0x220140) + 0x5c * u8(d, PREC + 0xb5);
     let foe = 0, fd = 0x700;
     for (let p = A(0x220140); p < A(0x220140) + 0x5c * 256; p += 0x5c) {
       if (u8(d, p + 0x18) !== 1 || (u8(d, p + 0xb) & 1) || u16(d, p + 0x44) === 0) continue;
@@ -79,6 +85,11 @@ export default function (pass, d, { base, build } = {}) {
       if (u16(d, AGENT + 0x44) === 0) { const w = firstGun(d, AGENT); if (w) return order(7, w, 0, 0); }
       return order(8, u16(d, foe + 4), u16(d, foe + 6), (u16(d, foe + 8) + 0x80) & 0xffff);
     }
+  }
+  if (route && !routeOriented) { // a route computed from the other side: walk it backwards
+    routeOriented = true;
+    const dist = (w) => Math.abs(w.x - ax) + Math.abs(w.y - ay);
+    if (dist(route.at(-1)) < dist(route[0])) route.reverse();
   }
   if (route && AGENT !== lastAgent) { // a new selected agent: resume from its nearest waypoint
     lastAgent = AGENT;
