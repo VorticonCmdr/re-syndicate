@@ -4,6 +4,8 @@
 // few tiles) for tools/pokes/hunt-object.js (HUNT_ROUTE=<file>). The route is only test input:
 // the walking itself is the original's (orders 3 on each waypoint).
 //   node tools/route-headless.js <country> <out.json> [--states 11,28] [--roster file] [--every 3]
+//   node tools/route-headless.js - <out.json> --dump <pass.mem> [--build dd] [--agents]   (from a recorded
+//     pass dump, e.g. a multiplayer trace; --agents: the target is the nearest live agent of another player)
 import { readFileSync, writeFileSync } from "node:fs";
 import { Disc } from "../src/disc.js";
 import { Game, loadGameData } from "../src/game/runtime.js";
@@ -13,8 +15,24 @@ const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : d; };
 const states = new Set(opt("--states", "11,28").split(",").map(Number));
 const rosterFile = opt("--roster", null), every = Number(opt("--every", "3"));
+const STEP = Number(opt("--step", "128")); // max height change between neighbouring tiles
+const dumpPath = opt("--dump", null), buildId = opt("--build", "base"), agentsI = args.indexOf("--agents");
+const agents = agentsI >= 0 && args.splice(agentsI, 1).length > 0;
 const [country, out] = args;
 const disc = new Disc(new Uint8Array(readFileSync("game/CD/Syndicate.bin")));
+let m, ctx;
+if (dumpPath) {
+  const { Machine } = await import("../src/engine/sim/machine.js");
+  const { context } = await import("../src/engine/sim/step.js");
+  const { mainImage } = await import("../src/engine/exe.js");
+  const { loadAssets } = await import("../src/engine/assets.js");
+  const { BUILDS } = await import("../src/engine/builds.js");
+  const exe = mainImage(new Uint8Array(readFileSync(buildId === "dd" ? "game/exe/builds/DATADISK_MAIN.EXE" : "game/exe/MAIN.EXE")), BUILDS[buildId]);
+  const c = context(exe, await loadAssets(disc, buildId === "dd" ? "DATADISK/DATA" : "SYNDICAT/DATA", exe));
+  m = new Machine(new Uint8Array(readFileSync(dumpPath)), { build: BUILDS[buildId] });
+  ctx = { ...c.peds, map: c.mapFor(m.level.u16(113960)), data: { g: m.g, build: m.build, u8: (a) => m.u8(a) } };
+}
+if (!dumpPath) {
 const data = await loadGameData({ exe: await disc.raw("SYNDICAT/MAIN.EXE"), disc, root: "SYNDICAT/DATA" });
 const input = new ScriptedInput([{ phase: "title", after: 3, events: click(320, 100) }, { phase: "mainMenu", after: 2, events: click(260, 176) },
   { phase: "frame", screen: "map", after: 5, events: click(60, 360) }, { phase: "frame", screen: "brief", after: 5, events: click(80, 360) },
@@ -29,10 +47,13 @@ while (g.phase !== "pass") {
   }
   g.step();
 }
-const m = g.m, mem = new PedMem(m.level);
-const ctx = { ...g.ctx.peds, map: g.ctx.mapFor(m.level.u16(113960)), data: { g: m.g, build: m.build, u8: (a) => m.u8(a) } };
+m = g.m;
+ctx = { ...g.ctx.peds, map: g.ctx.mapFor(m.level.u16(113960)), data: { g: m.g, build: m.build, u8: (a) => m.u8(a) } };
+}
+const mem = new PedMem(m.level);
 const surface = (x, y, z) => { for (const zz of [z, z - 0x80]) { if (zz < 0) continue; const s = probe1C6430(mem, ctx, x, y, zz); if (s) return s; } return 0; };
-const agent = m.g.x220140, ax = m.i16(agent + 4), ay = m.i16(agent + 6), az = m.i16(agent + 8);
+const me = m.i16(m.g.x214b46), pr = m.g.x2124cc + m.build.player.stride * me;
+const agent = m.g.x220140 + 0x5c * ((m.u8(pr + 0xb5) + ((m.u8(pr + 0xb6) << 24) >> 24)) | 0), ax = m.i16(agent + 4), ay = m.i16(agent + 6), az = m.i16(agent + 8);
 let target = null, best = Infinity;
 for (let cell = 0; cell < 0x4000; cell++)
   for (let h = m.u16(m.g.x21813e + 2 * cell), k = 0; h && k < 64; h = m.u16(m.g.x22013e + h), k++) {
@@ -41,6 +62,21 @@ for (let cell = 0; cell < 0x4000; cell++)
     const d = Math.abs(m.i16(t + 4) - ax) + Math.abs(m.i16(t + 6) - ay);
     if (d < best) { best = d; target = { x: m.i16(t + 4), y: m.i16(t + 6), z: m.i16(t + 8), state: m.u8(t + 0x19) }; }
   }
+if (agents) { // the nearest live agent of another player's team
+  target = null; best = Infinity;
+  const n = m.build.id === "dd" ? m.i16(m.dg.d20c8c0 + 2) : 8; // net-layer player count [0x20C8C2]
+  for (let pl = 0; pl < (n > 0 ? n : 8); pl++) {
+    if (pl === me) continue;
+    const b5 = m.u8(m.g.x2124cc + m.build.player.stride * pl + 0xb5);
+    if (pl > 0 && b5 === 0) continue;
+    for (let k = 0; k < 4; k++) {
+      const t = m.g.x220140 + 0x5c * (b5 + k);
+      if (m.u8(t + 0x18) !== 1 || (m.u8(t + 0xb) & 1)) continue;
+      const dd = Math.abs(m.i16(t + 4) - ax) + Math.abs(m.i16(t + 6) - ay);
+      if (dd < best) { best = dd; target = { x: m.i16(t + 4), y: m.i16(t + 6), z: m.i16(t + 8), state: -1 }; }
+    }
+  }
+}
 if (!target) throw new Error("no target object of those states");
 // BFS over tiles (x 0..127, y 0..95), state = tile + height
 const key = (tx, ty) => ty * 128 + tx;
@@ -57,7 +93,7 @@ while (q.length) {
     if (nx < 1 || ny < 1 || nx > 126 || ny > 94 || prev.has(key(nx, ny))) continue;
     let s = 0;
     try { s = surface((nx << 8) + 0x80, (ny << 8) + 0x80, z); } catch { s = 0; }
-    if (!s || Math.abs(s - z) > 0x80) continue;
+    if (!s || Math.abs(s - z) > STEP) continue;
     prev.set(key(nx, ny), [tx, ty]); zAt.set(key(nx, ny), s); q.push([nx, ny]);
   }
 }
