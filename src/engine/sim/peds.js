@@ -1619,7 +1619,7 @@ function probe1C6620(mem, ctx, x, y, z) {
 }
 
 // 0x1C6430(x, y, z): surface height of the tile containing (x, y, z), 0 if none
-function probe1C6430(mem, ctx, x, y, z) {
+export function probe1C6430(mem, ctx, x, y, z) {
   if (s16(z) > 0x600) return 0; // [WF] MAIN 0x1C6434 JG -> 0x1C65C5
   const tile = mapTile(ctx, x, y, tdiv2(z, 7), 0x1c64a9); // [WF] MAIN 0x1C6441..0x1C64A9
   if (tile === 0) return 0; // [WF] MAIN 0x1C64AB
