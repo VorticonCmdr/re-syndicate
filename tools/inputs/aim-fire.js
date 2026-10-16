@@ -6,12 +6,14 @@
 // 128x128 thing grid (heads at 0x21813E, things at 0x22013E + handle, next at +0) and are projected
 // to the screen like the sprite pass (0x1D1597..: x = ((sx - sy) >> 3) + 0x80,
 // y = (((sx + sy) / 2 - z) >> 3) + 0x10 with sx = x - (viewX << 7)). Seeded (AIM_SEED env).
+import { BUILDS } from "../../src/engine/builds.js";
 let s = Number(process.env.AIM_SEED ?? 7) >>> 0 || 1;
 const rnd = (k) => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return (s >>> 8) % k; };
 let release = null;
 const click = (x, y, button) => [{ type: "mouse_move", x_abs: x, y_abs: y }, { type: "mouse_button", button, pressed: true }, { type: "mouse_button", button, pressed: false, delay_ms: 80 }];
 export default function (pass, data, { base, build }) {
-  const A = (a) => build.g[`x${a.toString(16)}`] ?? a; // base address -> this build's
+  const g = (build.g ?? BUILDS[build.id ?? "base"].g); // oracle-trace passes its hook table (no .g)
+  const A = (a) => g[`x${a.toString(16)}`] ?? a; // base address -> this build's
   const u8 = (a) => data[a - base], u16 = (a) => data[a - base] | (data[a - base + 1] << 8), i16 = (a) => (u16(a) << 16) >> 16;
   // AIM_BOMB_AT=<pass>: press D (key index 0x20 -> order 0x10, the selected agent's chest bomb, 0x1E166A)
   const bomb = process.env.AIM_BOMB_AT ? Number(process.env.AIM_BOMB_AT) : -2;

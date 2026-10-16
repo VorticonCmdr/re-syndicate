@@ -30,7 +30,7 @@ if (!exportName) {
 const fn = (await import(pathToFileURL(resolve(modulePath)).href))[exportName];
 if (typeof fn !== "function") throw new Error(`${modulePath} has no function export ${exportName}`);
 const disc = new Disc(new Uint8Array(await readFile(imagePath)));
-const ctx = context(mainImage(new Uint8Array(await readFile("game/exe/MAIN.EXE"))), await loadAssets(disc, root));
+const ctx = await (async () => { const exe = mainImage(new Uint8Array(await readFile("game/exe/MAIN.EXE"))); return context(exe, await loadAssets(disc, root, exe)); })();
 const ignore = isExcluded;
 const from = Number(fromHex).toString(16);
 const to = Number(toHex).toString(16);

@@ -130,7 +130,7 @@ export async function loadGameData({ exe, disc, root = "SYNDICAT/DATA" }) {
     const mm = path.match(new RegExp(`^${prefix}/(DATA/[^/]+)$`));
     if (mm) files.set(mm[1].toLowerCase(), await disc.raw(path));
   }
-  const assets = await loadAssets(disc, root);
+  const assets = await loadAssets(disc, root, mainImage(exe)); // file names from the EXE's own table
   return { exe, files, assets };
 }
 
@@ -482,7 +482,7 @@ export class Game {
       for (const e of keysOnly(ev)) keyEvent(this.m, e.key & 0xff);
       const next = S.mainMenuSegment(this.m, this.ctx, mouseOnly(ev));
       this.sync("enterScreen");
-      this.queueFlic("data/moptout.dat", 5);
+      this.queueFlic(cstring(this.m, this.m.g.x207c7c), 5); // base data/moptout.dat, American Revolt data/multiout.dat ([STATIC] DD 0x20B460)
       this.state = next;
       this.phase = "enter";
       this.entry = "dispatch";
@@ -507,7 +507,7 @@ export class Game {
     }
     if (r.quit !== undefined) return this.quit();
     this.sync("enterScreen");
-    this.queueFlic("data/moptout.dat", 5); // 0x1EBA60 / 0x1EBB00
+    this.queueFlic(cstring(this.m, this.m.g.x207c7c), 5); // 0x1EBA60 / 0x1EBB00; base moptout, DD multiout ([STATIC] DD 0x20B460)
     this.state = r.state;
     this.phase = "enter";
     this.entry = "dispatch";

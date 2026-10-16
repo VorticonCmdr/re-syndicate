@@ -22,7 +22,7 @@ const exePath = option("--exe", "game/exe/MAIN.EXE");
 const imagePath = option("--image", "game/CD/Syndicate.bin");
 const root = option("--root", "SYNDICAT/DATA");
 const disc = new Disc(new Uint8Array(await readFile(imagePath)));
-const ctx = context(mainImage(new Uint8Array(await readFile(exePath))), await loadAssets(disc, root));
+const ctx = await (async () => { const exe = mainImage(new Uint8Array(await readFile(exePath))); return context(exe, await loadAssets(disc, root, exe)); })();
 const SECTIONS = [
   [0, "header"], [6, "grid"], [32774, "refbase"], [32776, "ped", 92], [56328, "vehicle", 42],
   [59016, "object", 30], [71016, "weapon", 36], [89448, "effect", 30], [97128, "scenario", 8],

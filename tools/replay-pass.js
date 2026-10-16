@@ -45,7 +45,8 @@ async function contextFor(id, traceRoot) {
   const root = rootOption ?? traceRoot ?? ROOT[id];
   const key = `${id} ${root}`;
   if (contexts.has(key)) return contexts.get(key);
-  const c = context(mainImage(new Uint8Array(await readFile(EXE[id])), BUILDS[id]), await loadAssets(disc, root));
+  const exe = mainImage(new Uint8Array(await readFile(EXE[id])), BUILDS[id]);
+  const c = context(exe, await loadAssets(disc, root, exe));
   // Bytes past MAIN's data objects read by ported code (ai.js objByte), same as the runtime ([PROVEN] ledger, 0x1CA246).
   const env = new DefaultEnv();
   c.outsideMain = (a) => env.outsideMain(a);

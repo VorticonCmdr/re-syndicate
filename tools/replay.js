@@ -30,7 +30,7 @@ if (!args.length) {
 const disc = new Disc(new Uint8Array(await readFile(imagePath)));
 const portPeds = !args.includes("--overlay-peds");
 if (!portPeds) args.splice(args.indexOf("--overlay-peds"), 1);
-const ctx = context(mainImage(new Uint8Array(await readFile(exePath))), await loadAssets(disc, root));
+const ctx = await (async () => { const exe = mainImage(new Uint8Array(await readFile(exePath))); return context(exe, await loadAssets(disc, root, exe)); })();
 // Regions (level offsets) each unported function is known to write.
 // 0x1E8140 moves pedestrians ([PROVEN] ledger).
 const overlays = portPeds ? {} : { "0x1E8140": [[PEDS, PEDS + 256 * PED_SIZE]] };

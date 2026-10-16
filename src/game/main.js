@@ -16,6 +16,8 @@
 //    { hundredths } on an 18.2 Hz DOS clock, { free } one 72 Hz tick
 import { Disc } from "../disc.js";
 import { buildOf } from "../engine/builds.js";
+import { mainImage } from "../engine/exe.js";
+import { missionFileName } from "../engine/assets.js";
 import { Game, loadGameData } from "./runtime.js";
 import { DefaultEnv, QueueInput } from "./providers.js";
 import { indexedDbSaves } from "./saves.js";
@@ -55,7 +57,7 @@ async function start(useLocal) {
   if ((build.id === "dd") !== dir.endsWith("DATADISK")) return status(`MAIN.EXE (${build.id === "dd" ? "American Revolt" : "Syndicate"}) does not match the chosen game data (${dir}).`);
   status("Loading…");
   const data = await loadGameData({ exe: exeBytes, disc, root });
-  const audio = $("sound").checked ? await makeAudio(disc, root).catch((e) => { console.warn(e); return null; }) : null;
+  const audio = $("sound").checked ? await makeAudio(disc, root, exeBytes).catch((e) => { console.warn(e); return null; }) : null;
   input = new QueueInput();
   if (timer) clearTimeout(timer);
   const saves = await indexedDbSaves({ pathOf: build.id === "dd" ? ddSavePath : undefined }); // load/save screen: c:/synd/save/NN.gam kept in IndexedDB
@@ -65,7 +67,7 @@ async function start(useLocal) {
   tick();
 }
 
-async function makeAudio(disc, root) {
+async function makeAudio(disc, root, exe) {
   const ctx = new AudioContext();
   // resume() only settles after a user gesture; never block the start on it. A suspended
   // context is resumed by the next click into the canvas.
@@ -73,7 +75,12 @@ async function makeAudio(disc, root) {
   canvas.addEventListener("mousedown", () => ctx.state === "suspended" && ctx.resume().catch(() => {}));
   const get = (n) => disc.get(`${root}/${n}`);
   const banks = new Map();
-  for (const n of ["sound-0", "sound-1"]) banks.set(n, loadSoundBank(n, await get(`${n.toUpperCase()}.TAB`), await get(`${n.toUpperCase()}.DAT`)));
+  // Mission bank: records 10/11 of the EXE's mission file table (base SOUND-0, American Revolt SOUND-D,
+  // [STATIC] DD 0x20B720); the driver keeps calling it "sound-0".
+  const image = mainImage(exe);
+  const mission = [missionFileName(image, 11), missionFileName(image, 10)];
+  banks.set("sound-0", loadSoundBank("sound-0", await get(mission[0]), await get(mission[1])));
+  banks.set("sound-1", loadSoundBank("sound-1", await get("SOUND-1.TAB"), await get("SOUND-1.DAT")));
   const digital = new DigitalDriver({ banks, voice: new WebAudioVoice(ctx) });
   digital.selectBank("sound-1");
   let musicHooks = {};
