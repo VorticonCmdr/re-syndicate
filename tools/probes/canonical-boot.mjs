@@ -1,10 +1,15 @@
 // Probe: canonical oracle boot (ledger "Canonical oracle boot") on a freshly
 // started dosbox-automation instance, up to MAIN running INTRO.EXE.
-//   node tools/probes/canonical-boot.mjs [--stop-at-main] [--datadisk]
+//   node tools/probes/canonical-boot.mjs [--stop-at-main] [--datadisk] [--port 8386]
+//        [--ipxnet "startserver" | --ipxnet "connect 127.0.0.1"] [--netbios]
+// Multiplayer oracle (two instances started with --set ipx=true): --ipxnet runs IPXNET with that
+// argument first, --netbios loads C:\NETBIOS.EXE (Novell NetBIOS over IPX, INT 5Ch) before MAIN.
+// Both change the guest's memory before MAIN, so re-check the object bases (tools/le-bases.js).
 // --stop-at-main: type the MAIN command line without ENTER and return, so the
 // caller can arm breakpoints first.
 import { resolve } from "node:path";
-const api = "http://127.0.0.1:8386/api/v1";
+const portAt = process.argv.indexOf("--port");
+const api = `http://127.0.0.1:${portAt >= 0 ? process.argv[portAt + 1] : 8386}/api/v1`;
 const j = async (m, p, b) => {
   const r = await fetch(api + p, { method: m, headers: b ? { "Content-Type": "application/json" } : undefined, body: b ? JSON.stringify(b) : undefined });
   const t = await r.text();
@@ -27,6 +32,9 @@ await type("D:\n");
 // --datadisk: American Revolt (DATADISK root, same command line)
 // --sb16: the Sound Blaster 16 tree (SB16\SYNDICAT or, with --datadisk, SB16\DATADISK)
 const sb16 = process.argv.includes("--sb16") ? "\\SB16" : "";
+const ipxAt = process.argv.indexOf("--ipxnet");
+if (ipxAt >= 0) await type(`IPXNET ${process.argv[ipxAt + 1]}\n`);
+if (process.argv.includes("--netbios")) await type("C:\\NETBIOS.EXE\n");
 await type(process.argv.includes("--datadisk") ? `cd ${sb16}\\DATADISK\n` : `cd ${sb16}\\SYNDICAT\n`);
 const line = "MAIN /c0 /iirq7 /idma1 /iio220";
 if (process.argv.includes("--stop-at-main")) await type(line);
