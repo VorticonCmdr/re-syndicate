@@ -15,7 +15,7 @@
 import { LEVEL_SIZE } from "./level.js";
 import { solid1C6180 } from "./tail/shot.js";
 import { allocEffect, playSound } from "./objects.js";
-import { run1E0310 } from "./passhead.js";
+import { run1E30E0net, run1E0310 } from "./passhead.js";
 // The original loops forever at `address` (a game bug reachable with test input); thrown instead of
 // hanging the host. Not Unported: the port is faithful up to this point.
 export class OriginalHang extends Error {
@@ -2784,8 +2784,9 @@ function lose1C44F0(ctx) {
 function win1C4540(ctx) {
   const D = ctx.data, g = D.g;
   if (D.u8(g.x214b2c) & 6) return; // [WF] MAIN 0x1C4540..0x1C4547
-  if (D.build.id === "dd" && D.u8(g.x214b75) !== 0) throw new Unported(0x1e30eb, "DD mission won with the network flag (0x1E30E0 network texts)"); // [WF] DD 0x1E30E2..0x1E30E9
-  run1E0310({ g, u8: D.u8, setU8: D.setU8, offset: (a) => a, view: { getUint32: (a) => d32(ctx, a) } }); // [WF] MAIN 0x1C4549
+  const pm = { g, dg: D.dg, build: D.build, u8: D.u8, setU8: D.setU8, offset: (a) => a, view: { getUint32: (a) => d32(ctx, a) } };
+  if (D.build.id === "dd" && D.u8(g.x214b75) !== 0) run1E30E0net(pm); // [STATIC] DD 0x1E30E2..0x1E3116: network panel lines
+  else run1E0310(pm); // [WF] MAIN 0x1C4549
   setD(ctx, g.x20935c, 0x10, 2); // [WF] MAIN 0x1C454E
   D.setU8(g.x214b2c, D.u8(g.x214b2c) | 2); // [WF] MAIN 0x1C4557
   setD(ctx, g.x21037c, tick(ctx, 0x1c4560), 4); // [WF] MAIN 0x1C4560..0x1C4567

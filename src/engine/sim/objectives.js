@@ -283,8 +283,8 @@ function won1C5DE0(m, ctx) {
 }
 function win1C4540(m, ctx) {
   if (m.u8(m.g.x214b2c) & 6) return; // [STATIC] MAIN 0x1C4540..0x1C4547; [WF] DD 0x1C5DA0..0x1C5DA7
-  if (m.build.id === "dd" && m.u8(m.g.x214b75) !== 0) throw new Unported(0x1e30eb, "DD mission won with the network flag (0x1E30E0 network texts)"); // [WF] DD 0x1E30E2..0x1E30E9
-  run1E0310(m); // [STATIC] MAIN 0x1C4549
+  if (m.build.id === "dd" && m.u8(m.g.x214b75) !== 0) run1E30E0net(m); // [STATIC] DD 0x1E30E2..0x1E3116: network panel lines
+  else run1E0310(m); // [STATIC] MAIN 0x1C4549
   m.setU16(m.g.x20935c, 0x10); // [STATIC] MAIN 0x1C454E
   m.setU8(m.g.x214b2c, m.u8(m.g.x214b2c) | 2); // [STATIC] MAIN 0x1C4557
   setU32(m, m.g.x21037c, ctx?.tickAt?.(0x1c4560) ?? u32(m, m.g.x214b08)); // [STATIC] MAIN 0x1C4560..0x1C4567 (in-pass tick read, as 0x1C4513)
