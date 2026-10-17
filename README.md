@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-- **Game:** http://127.0.0.1:5173/game.html. Pick the CD image (`.bin` single-track Mode 1, or `.iso`). MAIN.EXE is read from the CD by default; you can supply a loose copy instead. Choose one of the four games (Syndicate or American Revolt, standard or SB16 data), then press **Start**. With the CD at `game/CD/Syndicate.bin`, the dev-only **Start** button next to it skips the file picker.
+- **Game:** http://127.0.0.1:5173/game.html. Pick the CD image (`.bin` single-track Mode 1, or `.iso`) or a folder with the game files. The folder can hold the CD's contents (`SYNDICAT/`, `DATADISK/`, `SB16/`) or a single game directory (`MAIN.EXE`, `DATA/`). MAIN.EXE is always taken from the chosen game's directory. Choose one of the four games (Syndicate or American Revolt, standard or SB16 data), then press **Start**. With the CD at `game/CD/Syndicate.bin`, the dev-only button next to it skips the file picker.
 - **Asset viewer:** http://127.0.0.1:5173/viewer.html browses every resource on the CD: tiles, maps, sprites, fonts, palettes, FLIC movies, VOC sounds, XMI music through OPL, and mission texts.
 
 The browser reads the selected files locally. `game/` (CD image, loose install, recordings) is git-ignored, and original files are never copied into the build.
