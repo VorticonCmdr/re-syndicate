@@ -104,7 +104,7 @@ const FREE_HEADS = ["mainMenuFrame", "configureFrame", "loadSaveFrame", "debrief
 // The debrief runs per iteration too when the recording has debriefFrame stops
 // (win1b); its entry step (0x1CD020 .. first head) takes every event of its
 // segment for the button-release wait 0x1CD03E (runtime.js debriefStep).
-const HEAD_OF = { mainMenu: "mainMenuFrame", configure: "configureFrame", loadSave: "loadSaveFrame", debrief: "debriefFrame" };
+const HEAD_OF = { mainMenu: "mainMenuFrame", configure: "configureFrame", loadSave: "loadSaveFrame", debrief: "debriefFrame", multi: "multiFrame" };
 const isPressRow = (r) => (r.name === "key" ? (r.eax & 0xff) < 0x80 : r.name === "mouse" && (r.event.mask & 2) !== 0);
 const toEvent = (r) => r.name === "key" ? { key: r.eax & 0xff } : r.name === "mouse" ? { mask: r.event.mask, x: r.event.x, y: r.event.y } : null;
 
@@ -257,6 +257,8 @@ class RecordedSession {
       }
         return this.prologue(this.dump(this.dumpFrom(b)));
       case "exitTail": case "brackets": return { heapAfterFree: this.heap(this.dump(this.dumpFrom(b))) };
+      case "accept": // state-10 exit frees: heap words from the dump after them when no segment input has them
+        return base.heapGlobals ? base : { ...base, heapGlobals: this.heap(this.dump(this.dumpFrom(b))) };
       case "netExchange": { // DD pass-0 exchange 0x1E04F0: the peers' slots as received. FITTED (no .1dba07 dump in an
         // oracle-menu recording): the slot in the pass-0 dump with its order code put back to 1 (code 1 on another
         // player's slot is only cleared, DD 0x1DBEA3 -> 0x1DD6CC); peer states from the same dump.
