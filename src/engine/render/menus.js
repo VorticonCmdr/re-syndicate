@@ -51,7 +51,34 @@ export function stateBackground(flicLast, A, m, state, files = {}) {
   }
   if (state === 3) titleToBackground(bg, A, m, str(m, m.g.x208588)); // [WF] MAIN 0x1DAFAD..0x1DAFBC "LOAD-SAVE GAME"
   if (state === 8) titleToBackground(bg, A, m, str(m, m.g.x2085c4)); // [WF] MAIN 0x1CD7A8..0x1CD7BD "MISSION DEBRIEFING"
+  if (state === 12) titleToBackground(bg, A, m, str(m, m.dg.d20bdd0)); // [STATIC] DD 0x1E00E9..0x1E0100 0x1EFA40 "MULTI PLAYER"
   return bg;
+}
+
+// ------------------------------------------------------------ DD multiplayer map screen (state 12)
+// [STATIC] DD 0x1E02D2..0x1E02AC: restore, ACCEPT / MENU, my logo, the ten level rows (the picked one
+// in base 0x166), the player-count arrows with their hover sprites, "NUMBER OF PLAYERS n" (0x166 while
+// an arrow is hovered), cursor. The rows' positions come from the button table 0x217F7E.
+export function multiFrame(S, bg, A, m) {
+  restore(S, bg); // [STATIC] DD 0x1E02D2 0x1EED10
+  acceptButton(S, A, m); // [STATIC] DD 0x1E02D7 0x1EFB30
+  menuButton(S, A, m); // [STATIC] DD 0x1E02DC 0x1EFBD0
+  const r = m.build.player.stride * m.i16(m.g.x214b46);
+  logo(S, A.logos, m.u8((m.g.x2124cc + 0x10) + r), m.u8((m.g.x2124cc + 0xf) + r), 9, 7, m, 0x20, 0x20); // [STATIC] DD 0x1E02E1..0x1E0314 0x1CDE90
+  const picked = m.u8(m.dg.d20c8a4) - 1, row = str(m, m.dg.d20bc14);
+  for (let i = 0; i < 10; i++) { // [STATIC] DD 0x1E0320..0x1E03BD
+    const e = m.dg.d217f7e + 10 * i;
+    T(S, A, m, sprintf(cstring(m, m.dg.d20b024), row, i + 1), (m.u16(e) + 2) & 0xffff, (m.u16(e + 2) + 6) & 0xffff, i === picked ? 0x166 : 0x1ef); // 0x1EFF30
+  }
+  blit(S, A, 0x1c4, 0x15c, 0x24 / 6); // [STATIC] DD 0x1E03C3..0x1E03D6
+  blit(S, A, 0x1a6, 0x15c, 0x1e / 6); // [STATIC] DD 0x1E03DB..0x1E03F6
+  const mx = m.u16(m.g.x2093c0), my = m.u16(m.g.x2093c2), inY = my > 0x15c && my < 0x172;
+  let base = 0x1ef;
+  if (mx >= 0x1a6 && mx < 0x1c4 && inY) { blit(S, A, 0x1a6, 0x15c, 0x30 / 6); base = 0x166; } // [STATIC] DD 0x1E03FE..0x1E044D -> 0x1E014C
+  else if (mx >= 0x1c4 && mx < 0x1e0 && inY) { blit(S, A, 0x1c4, 0x15c, 0x36 / 6); base = 0x166; } // [STATIC] DD 0x1E010D..0x1E0151
+  T(S, A, m, sprintf(cstring(m, m.dg.d20b02c), str(m, m.dg.d20bc5c), m.i16(m.dg.d20c8a6)), 0xac, 0x162, base); // [STATIC] DD 0x1E0159..0x1E01A8
+  cursor(S, A, m); // [STATIC] DD 0x1E02AC 0x1F870E
+  return S;
 }
 
 // ------------------------------------------------------------ main menu (state 0)

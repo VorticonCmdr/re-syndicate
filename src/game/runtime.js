@@ -589,6 +589,7 @@ export class Game {
     M.multiEntry(this.m, this.ctx);
     this.sync("multiFrame"); // 0x1E02D2
     this.phase = "multi";
+    if (this.render) { this.frontBackground(this.entryFlic(12), 12); this.drawFront((S) => V.multiFrame(S, this.front.bg, this.menuAssets(), this.m)); }
     return { free: true };
   }
   multiStep() {
@@ -597,7 +598,12 @@ export class Game {
     this.setFrontEnv(env);
     const ev = [...this.pending.splice(0), ...(inp.events ?? [])];
     const r = M.multiFrame(this.m, this.ctx, ev);
-    if (r === null) { this.applyLate(inp); this.sync("multiFrame"); return { free: true }; }
+    if (r === null) {
+      this.applyLate(inp);
+      this.sync("multiFrame");
+      if (this.render) this.drawFront((S) => V.multiFrame(S, this.front.bg, this.menuAssets(), this.m));
+      return { free: true };
+    }
     const next = M.multiExit(this.m, this.ctx); // "data/mmultout.dat"
     this.applyLate(inp);
     if (next !== 10) return this.frontExit("data/mmultout.dat", next); // MENU: dispatcher -> 0x1EEE10(0)

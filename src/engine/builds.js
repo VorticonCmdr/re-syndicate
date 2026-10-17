@@ -627,10 +627,15 @@ export const base = Object.freeze({
   }),
   dg: Object.freeze({
     get d207aa4() { throw new Error("DD-only global d207aa4 read in build base"); },
+    get d20b024() { throw new Error("DD-only global d20b024 read in build base"); },
+    get d20b02c() { throw new Error("DD-only global d20b02c read in build base"); },
     get d20b034() { throw new Error("DD-only global d20b034 read in build base"); },
     get d20b71c() { throw new Error("DD-only global d20b71c read in build base"); },
+    get d20bc14() { throw new Error("DD-only global d20bc14 read in build base"); },
     get d20bc44() { throw new Error("DD-only global d20bc44 read in build base"); },
     get d20bc50() { throw new Error("DD-only global d20bc50 read in build base"); },
+    get d20bc5c() { throw new Error("DD-only global d20bc5c read in build base"); },
+    get d20bdd0() { throw new Error("DD-only global d20bdd0 read in build base"); },
     get d20c8a4() { throw new Error("DD-only global d20c8a4 read in build base"); },
     get d20c8a6() { throw new Error("DD-only global d20c8a6 read in build base"); },
     get d20c8a8() { throw new Error("DD-only global d20c8a8 read in build base"); },
@@ -1324,10 +1329,15 @@ export const dd = Object.freeze({
   }),
   dg: Object.freeze({
     d207aa4: 0x207aa4, // [STATIC] DD-only string \"data/hpal01.dat\" (16 bytes): the palette a network game loads (sprintf without arguments at DD 0x1DB32F..0x1DB339 when [0x21DB57] is set; the single-player branch formats \"data/hpal%02d.dat\" at 0x207AB4 from table 0x20B988).
+    d20b024: 0x20b024, // [STATIC] DD-only: format \"%s %d\" of the multiplayer level rows (DD 0x1E0353)
+    d20b02c: 0x20b02c, // [STATIC] DD-only: format \"%s %01d\" of the player count (DD 0x1E0170)
     d20b034: 0x20b034, // [STATIC] DD-only string \"data/mmultout.dat\" (18 bytes with NUL), copied to x20fe2c at the multiplayer map screen exit (0x1E0472..0x1E0485) before the exit FLIC.
     d20b71c: 0x20b71c, // [WF] DD-only word: countdown decremented (unsigned, when > 0) at the top of the DD effects routine 0x1D4610 (0x1D4617..0x1D4626); its only other references are effect handlers 0x1D47B4 / 0x1D490E / 0x1D4A6E (xrefs 0x1D47B7, 0x1D47DA, 0x1D4911, 0x1D4934, 0x1D4A71, 0x1D4A93); no base counterpart (base 0x1D2BB0 has no prologue)
+    d20bc14: 0x20bc14, // [STATIC] DD-only: row label \"MULTI PLAYER LEVEL\" (language table; DD 0x1E034B, formatted with %s %d per level row)
     d20bc44: 0x20bc44, // [STATIC] DD-only dword table (3 language pointers: "AGENT KILLED" / "AGENT TUE" / "AGENTE UCCISO"), read by the network branch of DD 0x1E30E0 (0x1E30ED..0x1E30F2, [EAX*4 + 0x20BC44], AL = language [0x216D09]) as the first panel line into x214594. Base 0x1E0310 has no network branch; the linear DD-base offset of the neighbouring 0x20BCD4 (= x208498) lands on base country names, so there is no base counterpart.
     d20bc50: 0x20bc50, // [STATIC] DD-only dword table ("GAME ACTIVE" / "JEU ACTIVE" / "GIOCO ATTIVO"), read by the network branch of DD 0x1E30E0 (0x1E310E, [EAX*4 + 0x20BC50]) as the second panel line into x2145a4. No base counterpart (as d20bc44).
+    d20bc5c: 0x20bc5c, // [STATIC] DD-only: \"NUMBER OF PLAYERS\" (language table; DD 0x1E0168, formatted with %s %01d)
+    d20bdd0: 0x20bdd0, // [STATIC] DD-only: title \"MULTI PLAYER\" of the multiplayer map screen (language table; DD 0x1E00F0 -> 0x1EFA40)
     d20c8a4: 0x20c8a4, // [STATIC] DD-only byte: multiplayer level picked on the map screen 0x1E00B0 (row + 1, written 0x1E022C; 0 = none, ACCEPT tests it 0x1E0295; read again at the exit 0x1E04AF and by the frame's row highlight 0x1E0324).
     d20c8a6: 0x20c8a6, // [STATIC] DD-only word: number of network players chosen on the multiplayer map screen 0x1E00B0 (buttons 10/11: 0x1E024A..0x1E0286, wraps 2..8), passed to 0x1E11B0 ([0x20C8C2]) at the exit 0x1E0452.
     d20c8a8: 0x20c8a8, // [WF] DD-only dword: DOS-memory block offset returned by 0x1E13C0 (DPMI 0x100 via int386 0x1F467A) in EAX, stored at 0x1E1276; DD network (IPX) layer, set up by main 0x1DDD60 via 0x1E11D0 / 0x1E1250 (no counterpart call in base main 0x1DB4D0; base 0x209086/0x20908A sit at the same +0x383A offset but belong to base's different network code and are not mapped)

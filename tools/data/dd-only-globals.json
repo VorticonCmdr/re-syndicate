@@ -103,5 +103,20 @@
  },
  "d207aa4": {
   "why": "[STATIC] DD-only string \\\"data/hpal01.dat\\\" (16 bytes): the palette a network game loads (sprintf without arguments at DD 0x1DB32F..0x1DB339 when [0x21DB57] is set; the single-player branch formats \\\"data/hpal%02d.dat\\\" at 0x207AB4 from table 0x20B988)."
+ },
+ "d20bdd0": {
+  "why": "[STATIC] DD-only: title \\\"MULTI PLAYER\\\" of the multiplayer map screen (language table; DD 0x1E00F0 -> 0x1EFA40)"
+ },
+ "d20bc14": {
+  "why": "[STATIC] DD-only: row label \\\"MULTI PLAYER LEVEL\\\" (language table; DD 0x1E034B, formatted with %s %d per level row)"
+ },
+ "d20bc5c": {
+  "why": "[STATIC] DD-only: \\\"NUMBER OF PLAYERS\\\" (language table; DD 0x1E0168, formatted with %s %01d)"
+ },
+ "d20b024": {
+  "why": "[STATIC] DD-only: format \\\"%s %d\\\" of the multiplayer level rows (DD 0x1E0353)"
+ },
+ "d20b02c": {
+  "why": "[STATIC] DD-only: format \\\"%s %01d\\\" of the player count (DD 0x1E0170)"
  }
 }
