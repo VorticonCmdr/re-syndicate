@@ -338,14 +338,24 @@ export function run1E30E0net(m) {
 function f1E03C0(m, str, n) {
   centred(m, m.g.x214584, str); // [WF] MAIN 0x1E03C9..0x1E03CE
   m.setU16(m.g.x2093ac, n & 0xffff); // [WF] MAIN 0x1E03DA
-  if (m.u8(m.g.x214b75) !== 0) return; // [WF] MAIN 0x1E03E0
+  // DD 0x1E31D0 tests "mission over" before the network flag: a network game shows the won/lost
+  // lines too ([STATIC] DD 0x1E31F0..0x1E3207, 0x1E335A..0x1E3372); base returns first.
+  if (m.build.id !== "dd" && m.u8(m.g.x214b75) !== 0) return; // [WF] MAIN 0x1E03E0
   const flags = m.u8(m.g.x214b2c); // [WF] MAIN 0x1E03ED
   if (flags & 6) {
     if (flags & 2) {
-      centred(m, m.g.x214594, text(m, m.g.x208498)); // [WF] MAIN 0x1E0310..0x1E0325
-      centred(m, m.g.x2145a4, text(m, m.g.x2084a4)); // [WF] MAIN 0x1E0334..0x1E0341
+      if (m.build.id === "dd" && m.u8(m.g.x214b75) !== 0) run1E30E0net(m); // [STATIC] DD 0x1E335F -> 0x1E30E0 network branch
+      else {
+        centred(m, m.g.x214594, text(m, m.g.x208498)); // [WF] MAIN 0x1E0310..0x1E0325
+        centred(m, m.g.x2145a4, text(m, m.g.x2084a4)); // [WF] MAIN 0x1E0334..0x1E0341
+      }
     }
-    if (m.u8(m.g.x214b2c) & 4) centred(m, m.g.x214594, text(m, m.g.x2084b0)); // [WF] MAIN 0x1E0521..0x1E0364
+    if (m.u8(m.g.x214b2c) & 4) centred(m, m.g.x214594, text(m, m.g.x2084b0)); // [WF] MAIN 0x1E0521..0x1E0364; [STATIC] DD 0x1E336D -> 0x1E3160
+    return;
+  }
+  if (m.u8(m.g.x214b75) !== 0) { // DD only (base returned above): [STATIC] DD 0x1E3327..0x1E3352
+    centred(m, m.g.x214594, text(m, m.dg.d20bc50)); // "GAME ACTIVE"
+    centred(m, m.g.x2145a4, m.g.x207858); // [STATIC] DD 0x1E3343 (0x20B0D8)
     return;
   }
   for (let i = 0; i < 8; i++) {
