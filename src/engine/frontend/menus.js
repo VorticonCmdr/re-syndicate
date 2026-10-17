@@ -967,8 +967,9 @@ export function debriefExit(m, ctx) {
   fe(ctx).session.debrief = null;
   if (L.ret === 10 || L.ret === 8 || L.ret === 6) throw new Unported(0x1ebc16, `debrief returned ${L.ret}`);
   if (m.build.id === "dd" && L.ret === 4) { // [WF] DD dispatcher case 8 0x1EEA26..0x1EEA40: return 4 with [0x21DB57] == 0 -> state 2
-    if (m.u8(m.g.x214b75) !== 0) throw new Unported(0x1eea74, "dd: debrief ACCEPT with the network flag set (4 -> 7)");
-    return 2;
+    if (m.u8(m.g.x214b75) === 0) return 2;
+    m.setU8(m.g.x214b75, 1); // [STATIC] DD 0x1EEA36 JNZ -> 0x1EEA78..0x1EEA85: 4 -> 7, [0x21DB57] = 1
+    return 7; // team screen (0x1EEE10(7), prev 8)
   }
   return L.ret;
 }

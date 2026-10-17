@@ -25,6 +25,8 @@
 //                   { cursorAlloc } = malloc(0x14B0) result.
 //     drivers       { sound, music }: return bytes of 0x1EC5F0 / 0x1EF5E0.
 //     timerSlot     0x1EFF0D result (AIL path) or { int8: { offset, selector } }.
+//     keys          optional: keyboard ISR stores (AL at 0x1DBCF9) that arrived after
+//                   the ISR install and before the boot stop (a key held over from the intro).
 //     esp           ESP in main after its prologue (0x217DC4 on the canonical boot).
 import { gate } from "./verdicts.js";
 import { flatten } from "../../decoders/le.js";
@@ -261,6 +263,10 @@ export function bootState(exeImage, ctx, inputs) {
   // The CALL 0x1DBB20 at 0x1DB9C8 left its return address 0x1DB9CD just below ESP
   // (DD: CALL 0x1DE3C0 at 0x1DE212, return 0x1DE217).
   setU32(m, esp - 4, dd ? 0x1de217 : 0x1db9cd);
+  for (const sc of inputs.keys ?? []) { // keyboard ISR 0x1DBCE0 (title.js keyEvent), environment timing
+    m.setU8(m.g.x2093ae, sc); // [WF] MAIN 0x1DBCF9
+    m.setU8(m.g.x2122b4 + (sc & 0x7f), sc > 0x7f ? 0 : 1); // [WF] MAIN 0x1DBD03..0x1DBD24
+  }
   return m;
 }
 

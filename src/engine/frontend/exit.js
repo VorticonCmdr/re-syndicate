@@ -101,10 +101,16 @@ export function run1D8700(m, p) {
   gate(m, 0x1d8700); // [WF] build verdict (verdicts.js)
   p &= 0xffff; // DI = word argument, [WF] MAIN 0x1D8707
   const dd = m.build.id === "dd";
-  // [WF] DD 0x1DA8CB..0x1DA920: with the network flag DD first marks the mission won and pays a reward
-  // ([0x21B490] * 0x2710) before the same agent loop; base skips the loop (0x1D8712).
-  if (m.u8(m.g.x214b75) !== 0) throw new Unported(dd ? 0x1da8d4 : 0x1d8712, "network game persistence"); // [WF] MAIN 0x1D870B
-  const rec = m.build.player.stride * p; // [WF] MAIN 0x1D8720..0x1D873E; DD 0x1DA935 IMUL 0x42D
+  // Network flag: base skips the agent loop (0x1D8712, unported: base network is unreachable); DD marks the
+  // mission won unless already won/lost and pays the reward [0x21B490] * 10000, then runs the same loop.
+  const net = m.u8(m.g.x214b75) !== 0;
+  if (net && !dd) throw new Unported(0x1d8712, "network game persistence"); // [WF] MAIN 0x1D870B
+  const rec = m.build.player.stride * p;
+  if (net) {
+    const st = m.u8(m.g.x214b2c); // [STATIC] DD 0x1DA8D4
+    if (!(st & 6)) m.setU8(m.g.x214b2c, st | 2); // [STATIC] DD 0x1DA8DA..0x1DA8E4
+    setU32(m, m.g.x2124cc + rec, u32(m, m.g.x2124cc + rec) + m.u8(m.g.x214b28) * 10000); // [STATIC] DD 0x1DA8F3..0x1DA920 (((5d*8-d)*16+d)*16)
+  } // [WF] MAIN 0x1D8720..0x1D873E; DD 0x1DA935 IMUL 0x42D
   for (let a = 0; a < 0x12; a++) { // [WF] MAIN 0x1D8718 / 0x1D8C23..0x1D8C30
     const s = rec + 40 * a;
     // BUILD: stride
@@ -176,7 +182,12 @@ export function run1D8700(m, p) {
       w = m.u16(o + 0x1c); // [WF] MAIN 0x1D8C1A
     }
   }
-  if (p > 0 && m.u8(m.g.x214b75) !== 0) throw new Unported(0x1d8c44, "network: record p -> record 0"); // [WF] MAIN 0x1D8C36..0x1D8C42
+  // Network: player record p becomes record 0 and the player index 0 (base only for p > 0: 0x1D8C36 JNA; DD always).
+  if (net && (dd || p > 0)) {
+    const n = m.build.player.stride; // [STATIC] DD 0x1DAD66 PUSH 0x42D / base 0x1D8C60 PUSH 0x417
+    for (let i = 0; i < n; i++) m.setU8(m.g.x2124cc + i, m.u8(m.g.x2124cc + rec + i)); // [STATIC] DD 0x1DAD78 -> 0x206B43 (forward copy src [ebp+8] = record p, dst record 0)
+    m.setU16(m.g.x214b46, 0); // [STATIC] DD 0x1DAD80 / base 0x1D8C7C (BX = 0)
+  }
   if (u32(m, m.g.x214b2e) > u32(m, m.g.x214b32)) setU32(m, m.g.x214b2e, u32(m, m.g.x214b32)); // [WF] MAIN 0x1D8C83..0x1D8C92 (unsigned)
 }
 
@@ -206,25 +217,28 @@ export function run1EBFB0(m, ctx, opts = {}) {
   let flic = 0, wait = false; // EBX cue table (0 = no FLIC), [ESP+4]
   const p = m.u16(m.g.x214b46);
   if (m.u8(m.g.x214b2c) & 2) { // [WF] MAIN 0x1EC05C won
-    // [WF] DD 0x1EEF59..0x1EEF60: with the network flag DD skips the takeover and plays the won FLIC (0x1EF091)
-    if (m.build.id === "dd" && m.u8(m.g.x214b75) !== 0) throw new Unported(0x1ef091, "DD network game won: takeover skipped");
-    const e = m.g.x2093cc + 10 * m.u8(m.g.x214b66); // [WF] MAIN 0x1EC069..0x1EC07A
-    if (m.u16(e) === 0xff && m.u8(e + 2) === p) m.setU16(e, 0xaa); // [WF] MAIN 0x1EC07C..0x1EC09B
-    else { m.setU16(e, 0); m.setU8(e + 2, p & 0xff); } // [WF] MAIN 0x1EC0BF / 0x1EC0C7
-    m.setU8(e + 3, 0x1e); // [WF] MAIN 0x1EC0E8
-    m.setU8(e + 4, 0x1e); // [WF] MAIN 0x1EC0F1
-    setU32(m, m.g.x20fe28, 10); // [WF] MAIN 0x1EC0FF
-    let owned = 0;
-    for (let c = 0; c < 0x32; c++) // [WF] MAIN 0x1EC110..0x1EC13E
-      if (m.u8(m.g.x2093ce + 10 * c) === p && m.i16(m.g.x2093cc + 10 * c) < 0xff) owned++;
-    copyBytes(m, m.g.x20fe2c, m.g.x207ca4, 18); // [WF] MAIN 0x1EC14A..0x1EC15F / 0x1EC191..0x1EC1A4
-    if (owned === 0x32) { // [WF] MAIN 0x1EC140 campaign won
-      flic1F0588(m, ctx, 0, 1, m.g.x20fbe4); // [WF] MAIN 0x1EC16D
-      copyBytes(m, m.g.x20fe2c, m.g.x207cb8, 17); // [WF] MAIN 0x1EC163..0x1EC181
-      wait = true; // [WF] MAIN 0x1EC185
-      m.setU8(m.g.x214b2c, m.u8(m.g.x214b2c) | 0x10); // [WF] MAIN 0x1EC174..0x1EC189
-      flic = m.g.x20fc04; // [WF] MAIN 0x1EC154
-    } else flic = m.g.x20fbe4; // [WF] MAIN 0x1EC19B
+    if (m.build.id === "dd" && m.u8(m.g.x214b75) !== 0) { // [STATIC] DD 0x1EEF59..0x1EEF60 network: no takeover
+      copyBytes(m, m.g.x20fe2c, m.g.x207ca4, 18); // [STATIC] DD 0x1EF091..0x1EF0A4 (MOVSD x4, MOVSW)
+      flic = m.g.x20fbe4; // [STATIC] DD 0x1EF09B EBX = 0x21844C, then the lost test 0x1EF0A6
+    } else {
+      const e = m.g.x2093cc + 10 * m.u8(m.g.x214b66); // [WF] MAIN 0x1EC069..0x1EC07A
+      if (m.u16(e) === 0xff && m.u8(e + 2) === p) m.setU16(e, 0xaa); // [WF] MAIN 0x1EC07C..0x1EC09B
+      else { m.setU16(e, 0); m.setU8(e + 2, p & 0xff); } // [WF] MAIN 0x1EC0BF / 0x1EC0C7
+      m.setU8(e + 3, 0x1e); // [WF] MAIN 0x1EC0E8
+      m.setU8(e + 4, 0x1e); // [WF] MAIN 0x1EC0F1
+      setU32(m, m.g.x20fe28, 10); // [WF] MAIN 0x1EC0FF
+      let owned = 0;
+      for (let c = 0; c < 0x32; c++) // [WF] MAIN 0x1EC110..0x1EC13E
+        if (m.u8(m.g.x2093ce + 10 * c) === p && m.i16(m.g.x2093cc + 10 * c) < 0xff) owned++;
+      copyBytes(m, m.g.x20fe2c, m.g.x207ca4, 18); // [WF] MAIN 0x1EC14A..0x1EC15F / 0x1EC191..0x1EC1A4
+      if (owned === 0x32) { // [WF] MAIN 0x1EC140 campaign won
+        flic1F0588(m, ctx, 0, 1, m.g.x20fbe4); // [WF] MAIN 0x1EC16D
+        copyBytes(m, m.g.x20fe2c, m.g.x207cb8, 17); // [WF] MAIN 0x1EC163..0x1EC181
+        wait = true; // [WF] MAIN 0x1EC185
+        m.setU8(m.g.x214b2c, m.u8(m.g.x214b2c) | 0x10); // [WF] MAIN 0x1EC174..0x1EC189
+        flic = m.g.x20fc04; // [WF] MAIN 0x1EC154
+      } else flic = m.g.x20fbe4; // [WF] MAIN 0x1EC19B
+    }
   }
   if (m.u8(m.g.x214b2c) & 4) { // [WF] MAIN 0x1EC1A6 lost
     // BUILD: stride

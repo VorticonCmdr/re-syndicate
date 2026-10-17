@@ -234,6 +234,7 @@ class RecordedSession {
           buffers: [0x21a7e0, 0x21a7d4].map((a) => ({ segment: m.u16(a), selector: m.u16(a + 6) })),
           blocks: [...Array(8)].map((_, k) => ({ offset: du32(0x21a7ec + 6 * k), selector: m.u16(0x21a7f0 + 6 * k) })) },
         timerSlot: du32(g.x211f2c), esp, rncTail: [w & 0xff, w >>> 8, 0, 0],
+        keys: this.log.filter((r) => r.name === "key" && r.seq < row.seq).map((r) => r.eax & 0xff), // ISR stores before the boot stop
       },
       regs: { ebx: row.ebx, edi: row.edi, esp },
     };
@@ -269,7 +270,8 @@ class RecordedSession {
         const slots = {};
         for (let p = 0; p < 8; p++) if (p !== me && peers[p] === 1) {
           const s0 = Uint8Array.from(d.subarray(at(build.g.x214604 + O.stride * p), at(build.g.x214604 + O.stride * (p + 1))));
-          s0[O.code] = 1;
+          if (row.ebx === 0) s0[O.code] = 1; // the start pass; later passes: the slot as dumped (codes 0 in a peer
+          // slot without orders; an executed code is cleared and cannot be recovered from the dump -> mismatch shows)
           slots[p] = s0;
         }
         return { slots, peers };
@@ -352,6 +354,13 @@ class RecordedSession {
     const inputs = rows.filter((r) => r.name === "key" || r.name === "mouse");
     if (inputs.length && inputs[0].name === "mouse" && (inputs[0].event.mask & 2) && keys.length && presses.length > 1) {
       for (const r of inputs) p[r.seq] = r === inputs[0] ? "title" : "mscrenup";
+    }
+    // Keys first (mpexit-8387: ESC pairs sent repeatedly to skip the intro, the title clicks after them):
+    // the first key stopped the title FLIC, the next key press (scancode <= 0x7F) ended the wait loop,
+    // everything after it arrived while mscrenup played (the scancode byte is the last key's, not 0x80).
+    if (inputs.length && inputs[0].name === "key" && !presses.some((r) => r.seq < inputs[0].seq)) {
+      const end = inputs.findIndex((r, i) => i > 0 && r.name === "key" && !((r.eax & 0xff) & 0x80));
+      if (end > 0) for (const [i, r] of inputs.entries()) p[r.seq] = i === 0 ? "title" : i === end ? "wait" : i < end ? "wait" : "mscrenup";
     }
     return p;
   }
