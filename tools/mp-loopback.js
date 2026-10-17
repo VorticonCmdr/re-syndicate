@@ -16,6 +16,9 @@ import { NetSession, linkPair } from "../src/game/net/session.js";
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? Number(args.splice(i, 2)[1]) : d; };
 const n = opt("--players", 2), level = opt("--level", 1);
+// --level2 k: the other players pick level k on their MULTI PLAYER screen (the mission comes from the
+// host's record +0xB7 after the record exchange, DD 0x1DBDCE: every machine loads the host's level)
+const level2 = opt("--level2", level);
 const passes = Number(args[0] ?? 200);
 const disc = new Disc(new Uint8Array(readFileSync("game/CD/Syndicate.bin")));
 const data = await loadGameData({ exe: new Uint8Array(readFileSync("game/exe/builds/DATADISK_MAIN.EXE")), disc, root: "DATADISK/DATA" });
@@ -35,7 +38,7 @@ const games = endpoints.map((net, i) => {
     { phase: "title", after: 3, events: click(320, 100) },
     { phase: "mainMenu", after: 30, events: key(0x3e) }, // F4
     { phase: "frame", screen: "team", after: 10, events: click(70, 360) }, // ACCEPT
-    { phase: "multi", after: 10, events: click(300, 86 + 20 * level) }, // MULTI PLAYER LEVEL k
+    { phase: "multi", after: 10, events: click(300, 86 + 20 * (i === 0 ? level : level2)) }, // MULTI PLAYER LEVEL k
     { phase: "multi", after: 20, events: click(70, 360) }, // ACCEPT
     ...(i === 0 && !process.env.NO_ORDERS ? [20, 60, 100].map((after) => ({ phase: "pass", after, events: click(400 + after, 250) })) : []),
   ]);
