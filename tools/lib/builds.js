@@ -12,7 +12,7 @@ export const BUILDS = {
   },
   dd: {
     site: 0x1c5aec, decoderRet: 0x1c5aaa, ail: 0x1ef903, mouse: 0x1e2096, key: 0x1de599, seq: 0x1f2a3c,
-    pre: 0x1c5acd, post: 0x1c5ad2, block: 0x2219b8, data: 0x2078b0, dataEnd: 0x23dee2, backPtr: null,
+    pre: 0x1c5acd, post: 0x1c5ad2, block: 0x2219b8, data: 0x2078b0, dataEnd: 0x23dee2, backPtr: 0x20cbf0 /* x2093a0 */,
   },
 };
 export function buildFrom(args) {
