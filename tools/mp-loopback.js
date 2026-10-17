@@ -38,7 +38,7 @@ const games = endpoints.map((net, i) => {
     { phase: "title", after: 3, events: click(320, 100) },
     { phase: "mainMenu", after: 30, events: key(0x3e) }, // F4
     { phase: "frame", screen: "team", after: 10, events: click(70, 360) }, // ACCEPT
-    { phase: "multi", after: 10, events: click(300, 86 + 20 * (i === 0 ? level : level2)) }, // MULTI PLAYER LEVEL k
+    { phase: "multi", after: 10, events: click(300, 111 + 24 * ((i === 0 ? level : level2) - 1)) }, // MULTI PLAYER LEVEL k
     { phase: "multi", after: 20, events: click(70, 360) }, // ACCEPT
     ...(i === 0 && !process.env.NO_ORDERS ? [20, 60, 100].map((after) => ({ phase: "pass", after, events: click(400 + after, 250) })) : []),
   ]);
@@ -50,7 +50,7 @@ for (let guard = 0; guard < 2_000_000; guard++) {
   for (const g of games) if (g.passes < passes) g.step();
   if (useSession && guard % 8 === 0) await new Promise((r) => setImmediate(r)); // let the links deliver
 }
-for (const [i, g] of games.entries()) console.log(`game ${i}: ${g.stopped ? "STOPPED " + (g.stopped.message ?? g.stopped) + ", " : ""}phase ${g.phase}, me ${g.m.i16(g.m.g.x214b46)}, mission ${g.m.u16(g.m.g.x214b5e)}, passes ${g.passes}, counter ${g.m.u16(g.m.g.x21813c)}`);
+for (const [i, g] of games.entries()) console.log(`game ${i}: ${g.stopped ? "STOPPED " + (g.stopped.message ?? g.stopped) + ", " : ""}phase ${g.phase}, me ${g.m.i16(g.m.g.x214b46)}, mission ${g.m.u16(g.m.g.x214b5e)}, picked level ${g.m.u8(g.m.dg.d20c8a4)}, passes ${g.passes}, counter ${g.m.u16(g.m.g.x21813c)}`);
 // The world (level block) must be identical on every machine; global differences are local state
 // (my player index, cursor, view, panel texts) and are listed for inspection.
 const lv = (g) => g.m.bytes.subarray(g.m.offset(g.m.g.x218138, 1), g.m.offset(g.m.g.x218138, 1) + 0x1c52a);
