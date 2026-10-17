@@ -59,7 +59,7 @@ export function stateBackground(flicLast, A, m, state, files = {}) {
 // [STATIC] DD 0x1E02D2..0x1E02AC: restore, ACCEPT / MENU, my logo, the ten level rows (the picked one
 // in base 0x166), the player-count arrows with their hover sprites, "NUMBER OF PLAYERS n" (0x166 while
 // an arrow is hovered), cursor. The rows' positions come from the button table 0x217F7E.
-export function multiFrame(S, bg, A, m) {
+export function multiFrame(S, bg, A, m, opts = {}) {
   restore(S, bg); // [STATIC] DD 0x1E02D2 0x1EED10
   acceptButton(S, A, m); // [STATIC] DD 0x1E02D7 0x1EFB30
   menuButton(S, A, m); // [STATIC] DD 0x1E02DC 0x1EFBD0
@@ -77,7 +77,7 @@ export function multiFrame(S, bg, A, m) {
   if (mx >= 0x1a6 && mx < 0x1c4 && inY) { blit(S, A, 0x1a6, 0x15c, 0x30 / 6); base = 0x166; } // [STATIC] DD 0x1E03FE..0x1E044D -> 0x1E014C
   else if (mx >= 0x1c4 && mx < 0x1e0 && inY) { blit(S, A, 0x1c4, 0x15c, 0x36 / 6); base = 0x166; } // [STATIC] DD 0x1E010D..0x1E0151
   T(S, A, m, sprintf(cstring(m, m.dg.d20b02c), str(m, m.dg.d20bc5c), m.i16(m.dg.d20c8a6)), 0xac, 0x162, base); // [STATIC] DD 0x1E0159..0x1E01A8
-  cursor(S, A, m); // [STATIC] DD 0x1E02AC 0x1F870E
+  if (opts.cursorAt) cursor(S, A, m, ...opts.cursorAt); else cursor(S, A, m); // [STATIC] DD 0x1E02AC 0x1F870E
   return S;
 }
 
