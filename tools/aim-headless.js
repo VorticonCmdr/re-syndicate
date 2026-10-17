@@ -3,14 +3,14 @@
 // country selected by poke, BRIEF/ACCEPT/ACCEPT), then at every pass calls the module with the port's
 // data region and feeds its DOSBox events back as mouse input. Used to choose missions/seeds before
 // spending live recording time; with COVERAGE=<file> it records which jump-table cases ran.
-//   node tools/aim-headless.js <country> <passes> <module.js|-> [--roster file] [--seed n] [--poke poke.js]
+//   node tools/aim-headless.js <country> <passes> <module.js|-> [--roster file] [--seed n] [--poke poke.js] [--build dd]
 import { readFileSync, writeFileSync } from "node:fs";
 import { Disc } from "../src/disc.js";
 import { Game, loadGameData } from "../src/game/runtime.js";
 import { DefaultEnv, ScriptedInput, click } from "../src/game/providers.js";
 const args = process.argv.slice(2);
 const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : null; };
-const rosterFile = opt("--roster"), seed = opt("--seed"), pokePath = opt("--poke");
+const rosterFile = opt("--roster"), seed = opt("--seed"), pokePath = opt("--poke"), buildId = opt("--build") ?? "base";
 if (seed) process.env.AIM_SEED = seed;
 const [country, passes, modPath] = args;
 if (process.env.COVERAGE) {
@@ -20,7 +20,9 @@ if (process.env.COVERAGE) {
 const pokeMod = pokePath ? (await import(new URL(pokePath, `file://${process.cwd()}/`).href)).default : null;
 const mod = modPath === "-" ? () => null : (await import(new URL(modPath, `file://${process.cwd()}/`).href)).default;
 const disc = new Disc(new Uint8Array(readFileSync("game/CD/Syndicate.bin")));
-const data = await loadGameData({ exe: await disc.raw("SYNDICAT/MAIN.EXE"), disc, root: "SYNDICAT/DATA" });
+const data = buildId === "dd" // American Revolt: the DATADISK MAIN.EXE (as check-runtime) and its data root
+  ? await loadGameData({ exe: new Uint8Array(readFileSync("game/exe/builds/DATADISK_MAIN.EXE")), disc, root: "DATADISK/DATA" })
+  : await loadGameData({ exe: await disc.raw("SYNDICAT/MAIN.EXE"), disc, root: "SYNDICAT/DATA" });
 const input = new ScriptedInput([
   { phase: "title", after: 3, events: click(320, 100) }, { phase: "mainMenu", after: 2, events: click(260, 176) },
   { phase: "frame", screen: "map", after: 5, events: click(60, 360) }, { phase: "frame", screen: "brief", after: 5, events: click(80, 360) },
@@ -57,7 +59,7 @@ for (; p < Number(passes) && g.phase === "pass"; p++) {
     const q = { mask: e.pressed ? down : up, buttons, x, y };
     if (e.delay_ms) later.push(q); else input.push(q); // a release delayed within the batch: next pass
   }
-  for (const w of (pokeMod && pokeMod(p, m.bytes)) ?? []) m.bytes.set(w.bytes, w.address - m.g.x204030); // oracle-trace --poke
+  for (const w of (pokeMod && pokeMod(p, m.bytes, { base: m.g.x204030, build: m.build })) ?? []) m.bytes.set(w.bytes, w.address - m.g.x204030); // oracle-trace --poke
   g.step();
 }
 console.log(`country ${country}: mission ${m.u16(m.g.x214b5e)}, ${actions} actions over ${p} passes, phase ${g.phase}`);
