@@ -667,7 +667,9 @@ export function teamAccept(m, ctx) {
   dispatcherTail(m, 10);
   setU32(m, m.g.x209094, 0); // [WF] MAIN 0x1EBC79
   setU32(m, m.g.x20909c, 1); // [WF] MAIN 0x1EBC83
-  if (m.u8(m.g.x214b75) !== 0) throw new Unported(m.build.id === "dd" ? 0x1eeb81 : 0x1ebd00, "multiplayer exit text");
+  // Network flag: "LOADING MULTIPLAYER" instead of "LOADING GAME" (text draws 0x1EFEE0 / 0x1EFF30, no
+  // region bytes) and no 0x1EEDB0 ([STATIC] DD 0x1EEB74..0x1EEC5A -> 0x1EECD3). Base 0x1EBD00 unreached.
+  if (m.u8(m.g.x214b75) !== 0 && m.build.id !== "dd") throw new Unported(0x1ebd00, "multiplayer exit text");
   // 0x1EBD6A.. "LOADING GAME" text + present (drawing; param_10 = 0: no [0x209398] swap)
   free1CECD0(m, ctx, m.g.x20f9b4); // [WF] MAIN 0x1EBDE2
   if (m.u8(m.g.x214b7a) !== 0) free1CECD0(m, ctx, m.g.x20fb40); // [WF] MAIN 0x1EBDF0..0x1EBDF9

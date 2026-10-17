@@ -36,7 +36,7 @@
 //   0x20E742 / 0x20E76A: u16 per weapon id (refill price per round / full ammo) used by the right-click refill
 import { gate } from "./verdicts.js";
 import {
-  Unported, flic1F0588, fe, applyEvents, cursorDraw, cursorDone, copyBytes, hit1D6E50, teamAccept as teamAcceptSrc,
+  Unported, flic1F0588, fe, applyEvents, cursorDraw, cursorDone, copyBytes, hit1D6E50, teamAccept as teamAcceptSrc, swap206B89,
 } from "./screens.js";
 import { run1CC840 } from "../sim/pacer.js";
 import { run1EA1C0 } from "./research-commit.js";
@@ -165,8 +165,14 @@ export function teamEntry(m, ctx) {
   gate(m, 0x1d3bf0); // [WF] build verdict (verdicts.js)
   // [WF] DD 0x1D619D..0x1D622D: with the network flag [0x21DB57] set and [0x20CB94] == 0 the DD team
   // entry swaps player record 0 / weapons / mods / research state with their backups (0x206B89 x4,
-  // as the DD map entry, screens.js swap206B89) and sets [0x20CB94] := 1. Network only: kept throwing.
-  if (m.build.id === "dd" && m.u8(m.g.x214b75) !== 0 && u32(m, m.dg.d20cb94) === 0) throw new Unported(0x1d61c3, "dd: network team entry swaps the backup blocks");
+  // as the DD map entry, screens.js swap206B89) and sets [0x20CB94] := 1 ([STATIC] DD 0x1D61BF..0x1D622D).
+  if (m.build.id === "dd" && m.u8(m.g.x214b75) !== 0 && u32(m, m.dg.d20cb94) === 0) {
+    swap206B89(m, m.g.x2124cc, m.g.x2124cc + 8 * m.build.player.stride, 0x42d); // [STATIC] DD 0x1D61CC..0x1D61DB (0x21B4CC <-> 0x21D634)
+    swap206B89(m, m.g.x20bc24, m.dg.d2143f0, 0x2724); // [STATIC] DD 0x1D61E3..0x1D61F2 weapon table
+    swap206B89(m, m.g.x2097b0, m.dg.d211f7c, 0x2286); // [STATIC] DD 0x1D61FA..0x1D6209 mods table
+    swap206B89(m, m.g.x2095c4, m.dg.d211d90, 0x1e9); // [STATIC] DD 0x1D6211..0x1D6225 research state
+    setU32(m, m.dg.d20cb94, 1); // [STATIC] DD 0x1D6220 / 0x1D622D
+  }
   m.setU8(m.g.x214b6f, 0); // [WF] MAIN 0x1D3C1E
   m.setU8(m.g.x214b6e, 0); // [WF] MAIN 0x1D3C24
   m.setU8(m.g.x2095c2, 0); // [WF] MAIN 0x1D3C2A

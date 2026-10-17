@@ -280,7 +280,9 @@ export function mainMenuIteration(m, ctx, events = [], hooks = {}) {
 // [WF] DD 0x1EE6FA..0x1EE93C: American Revolt main menu (state 0) iteration.
 // Six rows (MULTI PLAYER GAME is row 4): row = (y - 0x5A) / 0x22 for
 // 0x7C < y < 0x148 and F1..F6 -> state 1..6, both WITHOUT the base 4 -> 5 / 5 -> 6
-// remap; state 4 first asks 0x1E0520 (multiplayer availability, not ported).
+// remap; state 4 first asks DD 0x1E0520 (returns the network-driver byte [0x20C8BE]): without a
+// driver the click or key is dropped (state 0), with one the menu exits to state 7 with the network
+// flag [0x214B75] set ([STATIC] DD 0x1EE80E..0x1EE822, 0x1EE89C..0x1EE8B0, 0x1EEA74..0x1EEA8C).
 // Exit FLIC "data/multiout.dat" (18 bytes with its NUL, DD 0x1EE83F..0x1EE84F).
 function mainMenuIterationDD(m, ctx, events, hooks = {}) {
   applyEvents(m, ctx, events);
@@ -297,20 +299,21 @@ function mainMenuIterationDD(m, ctx, events, hooks = {}) {
     const y = m.u16(m.g.x214b54);
     if (y > 0x7c && y < 0x148) { // [WF] DD 0x1EE7D5..0x1EE7EC
       state = Math.trunc((y - 0x5a) / 0x22); // [WF] DD 0x1EE7F2..0x1EE80A IDIV
-      if (state === 4) throw new Unported(0x1ee813, "MULTI PLAYER GAME row: 0x1E0520 not ported");
-      outDD();
+      if (state === 4 && m.u8(m.dg.d20c8be) === 0) state = 0; // [STATIC] DD 0x1EE813..0x1EE822 (no driver: on to the F keys)
+      else outDD();
     }
   }
   const k = m.u8(m.g.x2093ae); // [WF] DD 0x1EE874..0x1EE888 F1..F6 (scancode byte is not cleared)
   if (k >= 0x3b && k < 0x41) {
     state = k - 0x3a; // [WF] DD 0x1EE88E..0x1EE898
-    if (state === 4) throw new Unported(0x1ee8a1, "F4 (multiplayer): 0x1E0520 not ported");
-    outDD();
+    if (state === 4 && m.u8(m.dg.d20c8be) === 0) state = 0; // [STATIC] DD 0x1EE8A1..0x1EE8B0 (no driver: background copies only)
+    else outDD();
   }
   // [WF] DD 0x1EE900..0x1EE936: state 3 pre-reads the 10 slot names into [ESP+4] = 0x21DB74 (= g.x214b90,
   // set at 0x1EE6B1) + 20i with 0x1EF4E0(dst, &local, i), as base 0x1EBB12..0x1EBB47.
   if (state === 3) for (let i = 0; i < 10; i++) slotName1EC570(m, ctx, m.g.x214b90 + 20 * i, i);
-  // DD 0x1EEA74..0x1EEAA6: 4 -> 7 + net flag (unreached: 4 throws above); state != 10, != prev (0), != 6 -> 0x1EEE10(state)
+  // DD 0x1EEA74..0x1EEAA6: 4 -> 7 + net flag; state != 10, != prev (0), != 6 -> 0x1EEE10(state) (the caller)
+  if (state === 4) { state = 7; m.setU8(m.g.x214b75, 1); } // [STATIC] DD 0x1EEA78..0x1EEA85 ([0x21DB57] = 1)
   // [WF] DD 0x1EEA93..0x1EEAA3: state 5 (restart) -> 0x1EEE10(5), case 5 0x1EE9CD next (enterState);
   // state 6 (quit) skips the entry, tail without the cursor (0x1EEAC5), loop top 0x1EE6BF -> exit 0x1EEAE1.
   if (state !== 0 && state !== 6) return { state };
