@@ -16,6 +16,11 @@ import { LEVEL_SIZE } from "./level.js";
 import { solid1C6180 } from "./tail/shot.js";
 import { allocEffect, playSound } from "./objects.js";
 import { run1E0310 } from "./passhead.js";
+// The original loops forever at `address` (a game bug reachable with test input); thrown instead of
+// hanging the host. Not Unported: the port is faithful up to this point.
+export class OriginalHang extends Error {
+  constructor(address, what) { super(`the original hangs at MAIN 0x${address.toString(16).toUpperCase()}: ${what}`); this.name = "OriginalHang"; this.address = address; }
+}
 
 export class Unported extends Error {
   constructor(address, what = "") {
@@ -1351,7 +1356,11 @@ function ride1E6590(mem, ctx, p) {
     mem.w8(p + 0x58, mem.u8(p + 0x19)); stop1E4280(mem, p); return; // [WF] MAIN 0x1E66EF..0x1E66F9
   }
   let ax = mem.u16(p + 0x24); // [WF] MAIN 0x1E6706: find the vehicle along the +0x24 chain
-  while (ax !== 0) { // [WF] MAIN 0x1E670A / 0x1E6724
+  // A cyclic chain without a vehicle never ends in the original either ([PROVEN] game/traces/hang48p-c32:
+  // the original stops at DD 0x1E95ED after pass 379, the port is exact up to pass 378, whose state holds
+  // the cycle). Past 0x10000 steps (more things than exist) the port reports it instead of freezing.
+  for (let steps = 0; ax !== 0; steps++) { // [WF] MAIN 0x1E670A / 0x1E6724
+    if (steps > 0x10000) throw new OriginalHang(0x1e6724, "cyclic +0x24 chain without a vehicle (the original loops forever here)");
     ebx = mem.g.x22013e + ax; // [WF] MAIN 0x1E670F..0x1E6714
     if (mem.u8(ebx + 0x18) === 2) break; // [WF] MAIN 0x1E671A..0x1E671E
     ax = mem.u16(ebx + 0x24); // [WF] MAIN 0x1E6720
