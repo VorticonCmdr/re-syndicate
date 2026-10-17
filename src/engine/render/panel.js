@@ -247,7 +247,8 @@ export function text(buf, font, chars, x, y, variant, count) {
 // PED0 = g.x220140 // [WF] MAIN 0x1E11CE
 const PED_SIZE = 0x5c;
 // THING = g.x22013e // [WF] MAIN 0x1D02FA
-const PLAYER_STRIDE = 1047; // [WF] MAIN 0x1E1114..0x1E1132
+// Player record stride per build (base 0x417, [WF] MAIN 0x1E1114..0x1E1132; American Revolt 0x42D).
+const strideOf = (m) => m.build.player.stride;
 const u32 = (m, a) => m.u16(a) | (m.u16(a + 2) << 16);
 const idiv = (a, b) => Math.trunc(a / b) | 0; // Watcom IDIV (callers never pass 0 on drawn paths)
 const pedPlayer = (m, p) => idiv(idiv(p - m.g.x220140, PED_SIZE), 8); // [WF] MAIN 0x1D2236..0x1D2256 (IDIV 0x5C, then SAR 3 rounding toward 0)
@@ -279,7 +280,7 @@ export function drawButtonFrame(bg, A, frame, x, y) {
 function drawAgent(back, A, m, ped, frame, x, y) {
   const p = pedPlayer(m, ped);
   // BUILD: stride
-  const colourSet = ((m.u8((m.g.x2124cc + 0xf) + p * PLAYER_STRIDE) << 3) + 0x461) & 0xffff; // [WF] MAIN 0x1D2277 / 0x1D228D..0x1D2293
+  const colourSet = ((m.u8((m.g.x2124cc + 0xf) + p * strideOf(m)) << 3) + 0x461) & 0xffff; // [WF] MAIN 0x1D2277 / 0x1D228D..0x1D2293
   for (const e of elements(A, frame)) {
     let so = e.spr;
     const idx = (Math.trunc(so / 6) - 0x29) & 0xffff; // [WF] MAIN 0x1D2281..0x1D2290
@@ -316,7 +317,7 @@ export function rebuildBackground(bg, A, m) {
   for (const list of [m.g.x209142, m.g.x209286, m.g.x2091c0])
     for (let r = list; m.i16(r) !== -0x63; r += 0x12) drawButtonFrame(bg, A, m.u16(r + 0xc), m.u16(r + 2), m.u16(r + 4));
   const c = PANEL_CLIP;
-  const o = m.i16(m.g.x214b46) * PLAYER_STRIDE;
+  const o = m.i16(m.g.x214b46) * strideOf(m);
   for (let di = 0; di < 4; di++) {
     // BUILD: stride
     const ped = m.g.x220140 + (m.u8((m.g.x2124cc + 0xb5) + o) + di) * PED_SIZE;
@@ -345,7 +346,7 @@ export function rebuildBackground(bg, A, m) {
 // only. scr = { bg: [0x2093A4] planes (persistent), back: [0x209398] planes }.
 export function drawPanel(pre, post, A, scr) {
   const { bg, back } = scr;
-  const o = pre.i16(pre.g.x214b46) * PLAYER_STRIDE; // [WF] MAIN 0x1E1114..0x1E1132
+  const o = pre.i16(pre.g.x214b46) * strideOf(pre); // [WF] MAIN 0x1E1114..0x1E1132
   // 0x1D1CE0 agent markers draw into the world view only (not ported here).
   // [WF] MAIN 0x20035F: panel background (16 bytes x 400 rows x 4 planes) -> back buffer
   for (let k = 0; k < 4; k++)
