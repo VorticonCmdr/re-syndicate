@@ -115,9 +115,10 @@ for (const dir of args) {
     const tickBefore = machine.view.getUint32(TICK - DATA_ADDRESS, true);
     const tickAfter = tickOf(expected);
     ctx.tickAt = (site) => {
-      if (site !== 0x1c4513) return undefined;
+      // 0x1C4513 mission lost, 0x1C4560 mission won (also the DD network won 0x1C5DF5, same copy)
+      if (site !== 0x1c4513 && site !== 0x1c4560) return undefined;
       const v = new DataView(expected.buffer, expected.byteOffset).getUint32(build.g.x21037c - DATA_ADDRESS, true);
-      if (v < tickBefore || v > tickAfter) throw new Error(`tick read at 0x1C4513 = ${v} outside [${tickBefore}, ${tickAfter}]`);
+      if (v < tickBefore || v > tickAfter) throw new Error(`tick read at 0x${site.toString(16).toUpperCase()} = ${v} outside [${tickBefore}, ${tickAfter}]`);
       return v;
     };
     machine.view.setUint32(TICK - DATA_ADDRESS, tickAfter, true);
