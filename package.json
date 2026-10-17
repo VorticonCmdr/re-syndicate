@@ -23,7 +23,8 @@
     "test:lose": "node tools/replay-lose.js",
     "test:intro": "node tools/check-intro.js game/traces/intro1",
     "test:lockstep": "node tools/replay-lockstep.js game/traces/mp3-8386 game/traces/mp3-8387 && node tools/replay-lockstep.js game/traces/mp7-8386 game/traces/mp7-8387 && node tools/replay-lockstep.js game/traces/mpleave-8386 game/traces/mpleave-8387 && node tools/replay-lockstep.js game/traces/mpwin-8386 game/traces/mpwin-8387 && node tools/replay-lockstep.js game/traces/mpend2-8386 game/traces/mpend2-8387 && node tools/replay-lockstep.js game/traces/mp7-8386 game/traces/mp7-8387 --must-differ",
-    "test:mp-loopback": "node tools/mp-loopback.js 400"
+    "test:mp-loopback": "node tools/mp-loopback.js 400",
+    "test:jumps": "node tools/jump-coverage.js"
   },
   "dependencies": {
     "libadlmidi-js": "2.2.0",

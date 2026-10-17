@@ -6,7 +6,8 @@
 //   wait       a busy wait the live runtime retries on the next tick; a recording without the event stops
 //   fault      the original faults, hangs or reads undefined/stale state there (#DE, endless loop, caller's
 //              register, memory past the data region): no defined behaviour to port
-//   switch     default case of a jump table whose recorded/static targets are all ported (unknown target)
+//   switch     default case of a jump table; `npm run test:jumps` checks that every in-range entry of every
+//              table the sim reads (both builds) has a handler, so only an out-of-range index reaches it
 //   guard      dispatcher / call-order assertions (a state the caller never passes, locals not set up)
 //   base-net   base-build multiplayer (unreachable: the base build needs NetBIOS over a real LAN)
 //   wrapper    re-throws another site's Unported with context
