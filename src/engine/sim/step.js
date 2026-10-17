@@ -207,8 +207,18 @@ export function passTail(machine, ctx, options = {}) {
 export const nextLoop = (loop) => (loop >= 3 ? 3 : loop + 1);
 export const loopContinues = (m) => (m.u8(m.g.x214b2c) & 1) !== 0 && m.u8(m.g.x2122f8) === 0;
 
-// Head of pass k+1: 0x1C4251..0x1C4288, EBX = loop.
+// Head of pass k+1: 0x1C4251..0x1C4288, EBX = loop. Split at the DD network exchange so a live
+// transport (or a lockstep harness) can wait for the peers between the two parts: passHeadPre
+// writes the local order slot's pass bookkeeping (0x1E08B0), passHeadPost exchanges and continues.
 export function passHead(machine, ctx, options = {}) {
+  passHeadPre(machine, ctx, options);
+  passHeadPost(machine, ctx, options);
+}
+export function passHeadPre(machine, ctx, options = {}) {
+  const run = { ...ctx, outside: outside(machine, ctx) };
+  if ((options.loop ?? 3) !== 0) run1E08B0(machine, run); // 0x1C4255
+}
+export function passHeadPost(machine, ctx, options = {}) {
   const unported = options.unported ?? (() => {});
   const run = { ...ctx, outside: outside(machine, ctx) };
   const loop = options.loop ?? 3;
@@ -221,7 +231,6 @@ export function passHead(machine, ctx, options = {}) {
     for (const event of options.mouse ?? []) if (event.late && event.mid) mouseEvent(machine, event);
     for (const event of options.keys ?? []) if (event.late && event.mid) keyEvent(machine, event.key & 0xff);
   };
-  if (loop !== 0) run1E08B0(machine, run); // 0x1C4255
   // 0x1C425A..0x1C4274: orders (0x1D9590 unless [0x214B75], else 0x1D95B0), then 0x1C9B40
   if (machine.u8(machine.g.x214b75) === 0) {
     run1D9590(machine, ctx);
