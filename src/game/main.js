@@ -105,6 +105,7 @@ async function runIntro(disc, dir, root, sound) {
       }
       c2d.putImageData(image, 0, 0);
     },
+    now: () => performance.now(),
     wait: (ms) => new Promise((r) => setTimeout(r, ms)),
     skipped: () => skip,
     bank: (n) => { bank = n; },
@@ -113,7 +114,7 @@ async function runIntro(disc, dir, root, sound) {
     music: (seq) => music?.start(seq, true), // INTRO.XMI sequence 0 loops (X at frame 929 stops it)
     stopMusic: () => music?.stop(),
   };
-  try { await playIntro({ exe, dat, font, lang: 0, host }); }
+  try { await playIntro({ exe, dat, font, lang: 0, host }); } // lang = MAIN's /c switch, which MAIN forwards ([PROVEN] ledger: INTRO argv /c0 /iirq7 /idma1 /iio220); the port runs as /c0
   finally {
     window.removeEventListener("keydown", onKey);
     canvas.removeEventListener("mousedown", onClick);

@@ -13,7 +13,7 @@ const [dir] = args;
 const want = new Map(readdirSync(dir).filter((f) => /^f\d+\.px$/.test(f)).map((f) => [Number(f.slice(1, 5)), f]));
 const disc = new Disc(new Uint8Array(readFileSync("game/CD/Syndicate.bin")));
 const get = (n) => disc.get(`${dirRoot}/DATA/${n}`);
-let frame = 0, bad = 0, checked = 0;
+let frame = 0, bad = 0, checked = 0, clock = 0; // simulated host clock (ms): decode takes no time
 await playIntro({
   exe: await disc.raw(`${dirRoot}/INTRO.EXE`), dat: await get("INTRO.DAT"), font: { tab: await get("MFNT-0.TAB"), dat: await get("MFNT-0.DAT") }, lang,
   host: {
@@ -28,7 +28,7 @@ await playIntro({
       console.log(`frame ${n}: ${dp} pixels differ, ${dc} palette bytes differ`);
       checked++; if (dp || dc) bad++;
     },
-    wait: async () => {}, skipped: () => checked === want.size,
+    now: () => clock, wait: async (ms) => { clock += ms; }, skipped: () => checked === want.size,
   },
 });
 console.log(`${checked} frames checked, ${bad} differ`);

@@ -12,15 +12,20 @@
 // Playback (0x24C3D8): events run before each frame's decode; the frame is copied to the screen and
 // then the delay elapses (0x24C8AA, DOS clock in hundredths, reference reset to the observed time).
 // A palette chunk is applied after the decode with screen refresh switched off until after the
-// wait (0x24C6C3 / 0x24C50E): read literally, a palette frame shows black for its delay
-// (UNKNOWN_INTRO_BLANK, to be confirmed live). It ends after the header's frame count (997; the
+// wait (0x24C6C3 ends with INT 10h AX=1201 BL=36; 0x24C50E AX=1200 when [0x2516FE], the frames
+// left, is not 0): a palette frame shows black for its delay ([PROVEN] tools/probes/intro-blank.mjs:
+// sequencer register 1 = 0x21 during the wait, output black after it, frames 217/267/316). It ends after the header's frame count (997; the
 // file holds 998). Any key or left click skips, checked once per frame after the wait.
 import { flatten } from "../decoders/le.js";
 import { Flic } from "../decoders/flic.js";
 
 const INTRO_BASES = { 1: 0x24a5f0, 2: 0x2505f0 }; // canonical boot ([PROVEN] INTRO.canon.bin, ledger)
 const EVENTS = 0x2510ac, CAPTIONS = 0x2514c8, CAPTION_ROWS = 20;
-const TICK_CS = 100 / 18.2065; // DOS clock (INT 21h/2Ch) moves in BIOS-tick steps (guess, see INTRO.md 2.3)
+// DOS clock (INT 21h/2Ch): seconds and hundredths derived from the BIOS tick count, so it moves in
+// tick steps of 5 or 6 hundredths. DOSBox (the oracle) computes hundredths = 5T*65536/59659 for T
+// ticks since midnight; the port takes T from the host clock (environment, not simulation).
+const TICK_MS = 65536 * 1000 / 1193182;
+const hundredths = (t) => Math.floor((5 * t * 65536) / 59659);
 
 // Event table and captions from INTRO.EXE.
 export function introScript(exeBytes) {
@@ -75,15 +80,15 @@ function drawCaption(px, font, text) {
   }
 }
 
-// Plays the intro. host = { draw(pixels, rgb, blank), wait(ms) -> Promise, skipped() -> bool,
+// Plays the intro. host = { draw(pixels, rgb, blank), now() -> ms, wait(ms) -> Promise, skipped() -> bool,
 // sample(bank, n) / stopSample(), music(seq) / stopMusic(), bank(n) }. lang 0 EN, 1 FR, 2 IT
-// (MAIN forwards its /c<n>; [WF]).
+// (MAIN forwards its own /c<n>: [PROVEN] INTRO argv /c0 /iirq7 /idma1 /iio220, [0x251CB0] = 0).
 export async function playIntro({ exe, dat, font, lang = 0, host }) {
   const { events, captions } = introScript(exe);
   const movie = new Flic(dat);
   const px = movie.pixels; // INTRO's one back buffer [0x251CA0]: the deltas and the captions share it
   const rgb = new Uint8Array(768);
-  let delay = 5, ev = 0;
+  let delay = 5, ev = 0, ref = -1;
   const runEvents = (frame) => {
     for (; ev < events.length && events[ev].frame === frame; ev++) {
       const { cmd, arg } = events[ev];
@@ -102,9 +107,18 @@ export async function playIntro({ exe, dat, font, lang = 0, host }) {
     movie.decode(frame);
     const palette = frame.chunks.some((c) => c.type === 4);
     for (let i = 0; i < 256; i++) for (let c = 0; c < 3; c++) { const v = movie.colors[i * 4 + c] & 63; rgb[i * 3 + c] = (v << 2) | (v >> 4); }
-    host.draw(px, rgb, palette, f); // blank = refresh off until after the wait (UNKNOWN_INTRO_BLANK)
-    // Delay in BIOS-tick steps: the first clock step at which elapsed >= delay.
-    await host.wait(Math.max(1, Math.ceil(delay / TICK_CS)) * TICK_CS * 10); // phase of the clock ignored
+    host.draw(px, rgb, palette, f); // blank = refresh off until after the wait ([PROVEN] intro-blank)
+    // INTRO 0x24C8AA: poll t = sec*100 + hundredths until t - ref is non-zero and >= the delay
+    // (mod 6000), then ref = that t; ref is the previous exit, so decode time counts. [PROVEN]
+    // tools/probes/intro-ticks.mjs: BIOS ticks between exits equal this law for 39/39 frames
+    // (618..657); the clock phase (1-2 hundredths off this formula) is the host's.
+    const now = Math.floor(host.now() / TICK_MS);
+    let t = now;
+    // ref [0x251714] is 0 in the image: against the time of day the first wait passes at once
+    // (except in the first `delay` hundredths of a minute, ignored here).
+    if (ref >= 0) while (hundredths(t) - ref < Math.max(1, delay)) t++;
+    await host.wait(Math.max(0, t * TICK_MS - host.now()));
+    ref = hundredths(t);
     if (palette) host.draw(px, rgb, false); // 0x24C50E refresh on
     if (host.skipped()) break;
   }
