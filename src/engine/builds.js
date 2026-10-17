@@ -305,6 +305,7 @@ export const base = Object.freeze({
     x20e742: 0x20e742,
     x20e76a: 0x20e76a,
     x20e76e: 0x20e76e,
+    x20e77e: 0x20e77e,
     x20e7e4: 0x20e7e4,
     x20e80c: 0x20e80c,
     x20e8ec: 0x20e8ec,
@@ -1007,6 +1008,7 @@ export const dd = Object.freeze({
     x20e742: 0x216f0e, // override: [WF] operand alignment 1/1 exact operand medium, data 3/4 dwords -> partial (drafts/revolt/codemap/globals.json)
     x20e76a: 0x216f36, // override: [WF] operand alignment 16/16 exact operand high, data 3/4 dwords -> partial (drafts/revolt/codemap/globals.json)
     x20e76e: 0x216f3a, // addrmap byte-aligned-initialized-data
+    x20e77e: 0x216f4a, // override: [STATIC] DD 0x1D21E7..0x1D2213 is base 0x1D094F..0x1D097B (network scanner range circle: CMP [0x21DB57] = x214b75, MOV AX,[0x216F4A], ..., MOV DX,[0x21B4C6] = x214b60): base MOV AX,[0x20E77E] at 0x1D0958
     x20e7e4: 0x216fb0, // addrmap fixup-votes 1/1
     x20e80c: 0x216fd8, // addrmap fixup-votes 1/1
     x20e8ec: 0x2170b8, // addrmap fixup-votes 3/3

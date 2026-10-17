@@ -686,5 +686,9 @@
  "x210312": {
   "to": "0x218b7a",
   "why": "[WF] operand alignment in identical routines (addrmap exact/callgraph): base 0x1F2DBC cmp byte [0x210312],3 = DD 0x1F5E4E cmp byte [0x218B7A],3 in 0x1F2DA1 = DD 0x1F5E33 (identical 40/40, equal run -10/+29). +0x8868; the names from x21037c on are +0x886C (4 bytes inserted between)"
+ },
+ "x20e77e": {
+  "to": "0x216f4a",
+  "why": "[STATIC] DD 0x1D21E7..0x1D2213 is base 0x1D094F..0x1D097B (network scanner range circle: CMP [0x21DB57] = x214b75, MOV AX,[0x216F4A], ..., MOV DX,[0x21B4C6] = x214b60): base MOV AX,[0x20E77E] at 0x1D0958"
  }
 }

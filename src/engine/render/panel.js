@@ -488,8 +488,21 @@ function scanner(m, post, A, back, ped, scale) {
           let owner = 0xffff; // [WF] MAIN 0x1D0449
           const flags = m.u8(t + 0x1c);
           if (flags & 2) owner = pedPlayer(m, t) & 0xffff; // [WF] MAIN 0x1D0453..0x1D0479
-          if (m.u8(m.g.x214b75)) throw new Error("MAIN 0x1D0493: scanner in mode [0x214B75] not ported");
           const link = m.u16(t + 0x20);
+          if (m.u8(m.g.x214b75)) { // network game ([STATIC] MAIN 0x1D0493..0x1D061A; DD identical modulo strides)
+            if ((flags & 8) && link === 0) dots.push([sx, sy, 3, 4]); // [STATIC] MAIN 0x1D0493..0x1D04D8
+            else if ((flags & 4) && link === 0) dots.push([sx, sy, 3, 0xf]); // [STATIC] MAIN 0x1D04DD..0x1D051C
+            else {
+              if (link) owner = pedPlayer(m, m.g.x22013e + link) & 0xffff; // [STATIC] MAIN 0x1D0521..0x1D0556
+              const me = m.i16(m.g.x214b46) & 0xffff;
+              if (owner !== 0xffff && (owner === me || m.i16(m.g.x214b60) > 0)) { // [STATIC] MAIN 0x1D055A..0x1D057A
+                const colour = m.u8(m.g.x20f49a + m.u8(m.g.x2124cc + m.build.player.stride * owner + 0xf)); // [STATIC] MAIN 0x1D05A9..0x1D05EF: the player's colour
+                dots.push([sx, sy, 3, colour]);
+              } else if (owner === 0xffff && blink) fillRect(back, c, s16(sx) - 1, s16(sy) - 1, 2, 2, 0xc); // [STATIC] MAIN 0x1D05FF..0x1D0616 -> 0x1D076E
+            }
+            if (t === ped) { agentX = sx; agentY = sy; agentSize = size; } // [WF] MAIN 0x1D0790..0x1D07BC
+            continue;
+          }
           if ((flags & 8) && link === 0) dots.push([sx, sy, 3, 4]); // [WF] MAIN 0x1D061B..0x1D065C
           else if ((flags & 4) && link === 0) dots.push([sx, sy, 3, 0xf]); // [WF] MAIN 0x1D0665..0x1D069F
           else {
@@ -511,7 +524,10 @@ function scanner(m, post, A, back, ped, scale) {
   for (const [x, y, s, col2] of dots) // [WF] MAIN 0x1D089E..0x1D08E8: outline
     dot(back, c, s16(x), s16(y), s + 1, blink ? 0 : (col2 + 8) & 0xf);
   for (const [x, y, s, col2] of dots) dot(back, c, s16(x), s16(y), s, col2); // [WF] MAIN 0x1D0901..0x1D092A
-  if (s16(agentSize) !== -1 && m.u8(m.g.x214b75)) throw new Error("MAIN 0x1D0958: scanner range circle ([0x214B75]) not ported");
+  if (s16(agentSize) !== -1 && m.u8(m.g.x214b75)) { // network: shrinking range circle ([STATIC] MAIN 0x1D093E..0x1D09C2)
+    const v = m.u16(m.g.x20e77e), a = v + (v >> 2), d = m.i16(m.g.x214b60); // [STATIC] MAIN 0x1D0958..0x1D0979
+    if (d > 0) circle(back, c, s16(agentX), s16(agentY), s16(Math.trunc(((a - (d & 0xffff)) * 90) / a)), 0xc); // [STATIC] MAIN 0x1D0980..0x1D09BD (0x1CFC00)
+  }
   // objective circle ([WF] MAIN 0x1D09C5..0x1D0C6B), radius [0x207F24] as 0x1E1110 left it
   if (m.u8(m.g.x214b75) || m.u8(m.g.x214b2c) !== 1) return; // [WF] MAIN 0x1D09D7 / 0x1D09DF
   for (let k = 0; k < 8; k++) {
