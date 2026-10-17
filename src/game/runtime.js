@@ -717,6 +717,12 @@ export class Game {
     return { ticks72: 1 }; // poll again on the next tick
   }
   netLoginStep() {
+    // The MULTI PLAYER screen's count ([0x20C8C2]) must equal the players the transport connected: with
+    // more, the original's login waits forever for the missing sessions (0x1E07C2..0x1E0887); the host
+    // says so instead of hanging.
+    const want = this.m.i16(this.m.dg.d20c8c2), have = this.net?.n ?? this.net?.players?.();
+    if (this.net && have != null && want !== have)
+      throw new Error(`network game: MULTI PLAYER count ${want} but ${have} players connected (the original would wait for the missing players forever)`);
     const d = this.netSource("login");
     if (!d) return this.netWait("login");
     const mine = netSetup1DBA99(this.m, d); // login 0x1E05C0, me, 0x1DBAF0(me)
