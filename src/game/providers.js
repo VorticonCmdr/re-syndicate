@@ -30,8 +30,16 @@ import { DEFAULTS_DD } from "./defaults-dd.js";
 
 // Per executable build (src/engine/builds.js id): base from menu2/menu3 (defaults.js), American
 // Revolt from dd-menu1/dd-menu2 (defaults-dd.js, DD addresses). `values` overrides the base set.
+// Network boot probe with a driver present (American Revolt, NetBIOS over IPX): the DPMI blocks the
+// setup stored in a live network boot ([PROVEN] environment values, game/traces/mpload-8387 boot).
+const NET_PRESENT = {
+  dosBlock: { offset: 0, selector: 424 }, result: 0,
+  buffers: [{ segment: 4235, selector: 432 }, { segment: 4365, selector: 440 }],
+  blocks: [448, 456, 464, 472, 480, 488, 496, 504].map((selector) => ({ offset: 0, selector })),
+};
 export class DefaultEnv {
-  constructor(values = DEFAULTS, byBuild = { dd: DEFAULTS_DD }) { this.sets = { base: values, ...byBuild }; this.d = values; }
+  // options.network: the boot finds a network driver (American Revolt multiplayer; the game's net transport)
+  constructor(values = DEFAULTS, byBuild = { dd: DEFAULTS_DD }, { network = false } = {}) { this.sets = { base: values, ...byBuild }; this.d = values; this.network = network; }
   values(game) {
     const id = game?.build?.id ?? "base";
     const d = this.sets[id];
@@ -43,7 +51,11 @@ export class DefaultEnv {
   // Bytes past MAIN's data objects read by 0x1CA246 (stale EDI): [PROVEN] 0 in every recorded pass,
   // base 0x234DD0..DF and American Revolt 0x23E650..5F (same obj4-relative offset; ledger).
   outsideMain(a) { return (a >= 0x234dd0 && a < 0x234de0) || (a >= 0x23e650 && a < 0x23e660) ? 0 : undefined; }
-  boot(game) { const d = this.values(game); return { inputs: d.boot.inputs, regs: d.boot.regs }; }
+  boot(game) {
+    const d = this.values(game);
+    const inputs = this.network && game?.build?.id === "dd" ? { ...d.boot.inputs, net: NET_PRESENT } : d.boot.inputs;
+    return { inputs, regs: d.boot.regs };
+  }
   segment(kind, game, info = {}) {
     const d = this.values(game);
     const withHandle = (o) => ({ dosHandle: d.dosHandle, ...o });

@@ -58,7 +58,7 @@
 // segment, see providers.js and check.mjs. DOM-free and integer-only (the
 // regexes of tests/engine.test.js hold for this file).
 import { Machine, DATA_ADDRESS } from "../engine/sim/machine.js";
-import { context, passTail, passHead as stepHead, nextLoop, loopContinues, pacerAtSync } from "../engine/sim/step.js";
+import { context, passTail, passHead as stepHead, passHeadPre, passHeadPost, nextLoop, loopContinues, pacerAtSync } from "../engine/sim/step.js";
 import { mouseEvent } from "../engine/sim/input.js";
 import { run1CC840 } from "../engine/sim/pacer.js";
 import { run1C4610 } from "../engine/sim/objectives.js";
@@ -76,7 +76,7 @@ import { bootState, enterGame } from "../engine/frontend/boot.js";
 import { newGame } from "../engine/frontend/newgame.js";
 import { title, keyEvent } from "../engine/frontend/title.js";
 import * as S from "../engine/frontend/screens.js";
-import { run1D77E0, run1D9720 } from "../engine/frontend/brackets.js";
+import { run1D77E0, run1D9720, netSetup1DBA99, records1E0530 } from "../engine/frontend/brackets.js";
 import { run1D92EB } from "../engine/frontend/startload.js";
 import * as X from "../engine/frontend/exit.js";
 import * as R from "../engine/render/menu.js";
@@ -161,7 +161,9 @@ export class Game {
   // options.saves: save-file provider for c:/synd/save/NN.gam ({ read(slot),
   // write(slot, bytes) }, menus.js); default in-memory (src/game/saves.js has
   // the IndexedDB one for the browser).
-  constructor({ exe, files, assets, env, input, audio = null, render = false, recover = false, onSync = null, start = null, saves = null }) {
+  // options.net: American Revolt network transport (src/game/net/hub.js interface; null: single player).
+  constructor({ exe, files, assets, env, input, audio = null, render = false, recover = false, onSync = null, start = null, saves = null, net = null }) {
+    this.net = net;
     this.exeBytes = exe;
     this.image = mainImage(exe);
     this.build = this.image.build; // base or dd (src/engine/builds.js); front-end routines are gated per build (verdicts.js)
@@ -324,6 +326,10 @@ export class Game {
       case "configure": return this.configureStep();
       case "loadSave": return this.loadSaveStep();
       case "multi": return this.multiStep();
+      case "netLogin": return this.netLoginStep();
+      case "netRecords": return this.netRecordsStep();
+      case "netPass0": return this.netPass0Step();
+      case "netPass": return this.netPassStep();
       case "frame": return this.frameStep();
       case "loading": return this.loadingStep();
       case "pass": return this.passStep();
@@ -568,23 +574,6 @@ export class Game {
     this.applyLate(inp);
     return this.frontExit("data/mlosaout.dat", next);
   }
-  // DD network exchange of mission pass k (0x1E04F0): the transport (env "netExchange") hands the peers'
-  // order slots and the peer-state table; applied as ctx.netDD.exchange. Returns the netDD or null.
-  netExchange(k) {
-    const e = this.envFor("netExchange", { pass: k });
-    if (!e?.slots) return null;
-    const m = this.m, O = m.build.order;
-    const nd = {
-      exchange: (mm) => {
-        for (const [p, bytes] of Object.entries(e.slots)) mm.bytes.set(bytes, mm.offset(mm.g.x214604 + O.stride * Number(p), O.stride));
-        for (let p = 0; p < 8; p++) mm.setU8(mm.dg.d21a7c8 + p, e.peers[p]);
-      },
-      isPeer: (p) => e.peers[p] === 1,
-      desync: (p) => { throw new Unported(0x1dba4f, `network desync: slot ${p} record +0x13 differs (0x206DEC white flash)`); },
-    };
-    nd.exchange(m);
-    return nd;
-  }
   // DD multiplayer map screen 0x1E00B0 (state 12): the 0x1EEE10(12) entry through screens.js, then the
   // screen's own entry (menus.js multiEntry) up to its loop head.
   multiEnter() {
@@ -613,6 +602,7 @@ export class Game {
     this.applyLate(inp);
     if (next !== 10) return this.frontExit("data/mmultout.dat", next); // MENU: dispatcher -> 0x1EEE10(0)
     this.queueFlic("data/mmultout.dat", 5);
+    this.setFrontEnv(this.envFor("accept")); // the frees and heap state of the state-10 exit, as for team ACCEPT
     const quit = S.teamAcceptTail(this.m, this.ctx); // ACCEPT: the dispatcher's state-10 exit ("LOADING MULTIPLAYER")
     this.sync("frontendExit"); // 0x1C4221
     if (quit) { this.phase = "quit"; this.quitAL = quit; return { quit: true }; }
@@ -701,26 +691,80 @@ export class Game {
     run1D77E0(m, { brackets: br }); // 0x1C4229
     this.sync("bracketB");
     this.pending.push(...(this.take("bracketC").events ?? []));
-    // network game: the transport's login / record-exchange results (env "net", see brackets.js run1DBA90)
-    const net = m.u8(m.g.x214b75) === 1 ? this.envFor("net") : undefined;
-    run1D9720(m, { brackets: br, net: net?.me === undefined ? undefined : net }); // 0x1C422E
+    if (this.build.id === "dd" && m.u8(m.g.x214b75) === 1) { this.phase = "netLogin"; return this.netLoginStep(); }
+    run1D9720(m, { brackets: br }); // 0x1C422E
     this.sync("bracketC");
-    if (!loopContinues(m)) { const a = at(m, 0x1c423e, 0x1c5a8e); throw new Unported(a, `unported path at MAIN 0x${a.toString(16).toUpperCase()} (mission loop not entered)`); }
-    // pass-0 head (EBX = 0): no 0x1E08B0; orders 0x1D9590 slot 0 code 1 -> 0x1D92E0
-    const network = m.u8(m.g.x214b75) !== 0;
-    let me = 0;
-    if (network) { // DD pass-0 head 0x1DBA00: exchange, desync check, slots before mine ([STATIC] DD 0x1DBA00..0x1DBA6B)
-      if (this.build.id !== "dd") { const a = at(m, 0x1c4263, 0x1c5ab3); throw new Unported(a, `unported path at MAIN 0x${a.toString(16).toUpperCase()} (0x1D95B0 network orders)`); }
-      const nx = this.netExchange(0);
-      if (!nx) throw new Unported(0x1dba02, "network game: no transport for the pass-0 exchange");
-      me = m.i16(m.g.x214b46);
-      const O = m.build.order, word13 = (p) => m.u16(m.g.x214604 + O.stride * p + 0x13);
-      for (let p = 0; p < 8; p++) if (word13(me) !== word13(p) && nx.isPeer(p)) nx.desync?.(p);
-      for (let p = 0; p < me; p++) { // code 1 on another player's slot only clears it ([STATIC] DD 0x1DBDBA -> 0x1DBEA3 -> 0x1DD6CC)
-        const c = m.g.x214604 + O.stride * p + O.code;
-        if (m.u8(c) === 1) m.setU8(c, 0); else order1D9A40(m, ctx, p);
-      }
+    return this.loadingRest(false, 0);
+  }
+  // ---- DD network game: the steps that wait for the peers (live transport) or read the recording.
+  // netSource(kind): "login" { me, peers[8] }, "records" { [p]: bytes }, "slots" (key = mission counter)
+  // { slots: { [p]: 25 bytes }, peers[8] }; null while the transport has not delivered it yet.
+  netSource(kind, info = {}) {
+    if (this.net) return this.net[kind]?.(info) ?? null;
+    if (kind === "slots") { const e = this.envFor("netExchange", info); return e?.slots ? e : null; }
+    this.netEnv ??= this.envFor("net");
+    if (this.netEnv?.me === undefined) return null;
+    return kind === "login" ? this.netEnv : this.netEnv.records;
+  }
+  netWait(what) {
+    if (!this.net) { const a = { login: 0x1dba99, records: 0x1e0598, slots: 0x1dba02 }[what]; throw new Unported(a, `network game: ${what} not supplied (no transport, nothing recorded)`); }
+    return { ticks72: 1 }; // poll again on the next tick
+  }
+  netLoginStep() {
+    const d = this.netSource("login");
+    if (!d) return this.netWait("login");
+    const mine = netSetup1DBA99(this.m, d); // login 0x1E05C0, me, 0x1DBAF0(me)
+    this.net?.sendRecord?.(mine);
+    this.phase = "netRecords";
+    return this.netRecordsStep();
+  }
+  netRecordsStep() {
+    const r = this.netSource("records");
+    if (!r) return this.netWait("records");
+    records1E0530(this.m, { records: r }); // 0x1E0530
+    this.netEnv = null;
+    this.sync("bracketC");
+    this.netSendSlot();
+    this.phase = "netPass0";
+    return this.netPass0Step();
+  }
+  netSendSlot() { // my order slot as it stands at the exchange 0x1E04F0, keyed by the mission counter
+    const m = this.m, O = m.build.order, me = m.i16(m.g.x214b46), a = m.g.x214604 + O.stride * me;
+    this.net?.sendSlot?.(m.u16(m.g.x21813c), Uint8Array.from({ length: O.stride }, (_, i) => m.u8(a + i)));
+  }
+  netDD(x) {
+    return {
+      exchange: (mm) => {
+        const O = mm.build.order;
+        for (const [p, bytes] of Object.entries(x.slots)) mm.bytes.set(bytes, mm.offset(mm.g.x214604 + O.stride * Number(p), O.stride));
+        for (let p = 0; p < 8; p++) mm.setU8(mm.dg.d21a7c8 + p, x.peers[p]);
+      },
+      isPeer: (p) => x.peers[p] === 1,
+      desync: (p) => { throw new Unported(0x1dba4f, `network desync: slot ${p} record +0x13 differs (0x206DEC white flash)`); },
+      leaveSelf: () => this.net?.leave?.(),
+      dropPeer: (p) => this.net?.drop?.(p),
+    };
+  }
+  netPass0Step() {
+    const m = this.m, ctx = this.ctx;
+    const x = this.netSource("slots", { pass: 0, key: m.u16(m.g.x21813c) });
+    if (!x) return this.netWait("slots");
+    // DD pass-0 head 0x1DBA00: exchange, desync check, slots before mine ([STATIC] DD 0x1DBA00..0x1DBA6B)
+    const nd = this.netDD(x);
+    nd.exchange(m);
+    const me = m.i16(m.g.x214b46), O = m.build.order, word13 = (p) => m.u16(m.g.x214604 + O.stride * p + 0x13);
+    for (let p = 0; p < 8; p++) if (word13(me) !== word13(p) && nd.isPeer(p)) nd.desync(p);
+    for (let p = 0; p < me; p++) { // code 1 on another player's slot only clears it ([STATIC] DD 0x1DBDBA -> 0x1DBEA3 -> 0x1DD6CC)
+      const c = m.g.x214604 + O.stride * p + O.code;
+      if (m.u8(c) === 1) m.setU8(c, 0); else order1D9A40(m, ctx, p);
     }
+    return this.loadingRest(true, me);
+  }
+  // From the loop test 0x1C423E to the first pass (pass-0 head after the orders' exchange).
+  loadingRest(network, me) {
+    const m = this.m, ctx = this.ctx;
+    if (!loopContinues(m)) { const a = at(m, 0x1c423e, 0x1c5a8e); throw new Unported(a, `unported path at MAIN 0x${a.toString(16).toUpperCase()} (mission loop not entered)`); }
+    if (!network && m.u8(m.g.x214b75) !== 0) { const a = at(m, 0x1c4263, 0x1c5ab3); throw new Unported(a, `unported path at MAIN 0x${a.toString(16).toUpperCase()} (0x1D95B0 network orders)`); }
     this.pending.push(...(this.take("missionStart").events ?? []));
     this.sync("missionStart"); // 0x1D92EB
     gate(m, 0x1d92e0); // before the (base-layout) start-load environment is asked for
@@ -795,7 +839,29 @@ export class Game {
       return { free: true };
     }
     const statuses = inp.ail ? [...inp.ail] : null;
-    passHead(m, this.ctx, { loop: this.loop, ail: this.audioHooks(statuses, inp.seq ? [...inp.seq] : null) });
+    const headOpts = { loop: this.loop, ail: this.audioHooks(statuses, inp.seq ? [...inp.seq] : null) };
+    if (this.build.id === "dd" && m.u8(m.g.x214b75) !== 0) { // network: wait for the peers at the exchange 0x1E04F0
+      passHeadPre(m, this.ctx, headOpts); // 0x1E08B0 (turn counter, my slot's stamps)
+      this.netSendSlot();
+      this.netPassState = { statuses, headOpts };
+      this.phase = "netPass";
+      return this.netPassStep();
+    }
+    passHead(m, this.ctx, headOpts);
+    return this.passDone(statuses);
+  }
+  netPassStep() {
+    const m = this.m, { statuses, headOpts } = this.netPassState;
+    const x = this.netSource("slots", { pass: this.passes + 1, key: m.u16(m.g.x21813c) });
+    if (!x) return this.netWait("slots");
+    this.ctx.netDD = this.netDD(x);
+    passHeadPost(m, this.ctx, headOpts); // exchange, desync check, orders, world update, ...
+    this.netPassState = null;
+    this.phase = "pass";
+    return this.passDone(statuses);
+  }
+  passDone(statuses) {
+    const m = this.m;
     if (statuses?.length) this.unusedStatuses += statuses.length; // recorded statuses this pass never read
     this.passes++;
     this.sync("pass0");

@@ -108,16 +108,23 @@ export function run1D9720(m, ctx = {}) {
 function run1DBA90(m, net) {
   if (m.u8(m.g.x214b75) === 1) {
     if (!net) throw new Unported(0x1dba99, "network game: no transport (DD 0x1E05C0/0x1E11A0/0x1E0530)");
-    login1E05C0(m, net); // [STATIC] DD 0x1DBA99
-    const me = m.u16(m.dg.d20c8c0); // [STATIC] DD 0x1DBA9E 0x1E11A0 (MOV AX,[0x20C8C0])
-    m.setU16(m.g.x214b46, me); // [STATIC] DD 0x1DBAA5
-    run1DBAF0(m, me); // [STATIC] DD 0x1DBAAD..0x1DBAB3
+    netSetup1DBA99(m, net);
     records1E0530(m, net); // [STATIC] DD 0x1DBABB..0x1DBAC3
     return;
   }
   m.setU16(m.g.x214b46, 0); // [WF] DD 0x1DBACE..0x1DBAD2
   m.setU8(m.g.x214b75, 0); // [WF] DD 0x1DBAD9..0x1DBADD
   run1DBAF0(m, 0); // [WF] DD 0x1DBAD0..0x1DBAE3 PUSH 0, PUSH 0, CALL 0x1DBAF0
+}
+// First half of the network branch (a live transport sends the returned record, then waits for the
+// peers' records before records1E0530): login, me, 0x1DBAF0(me). Returns my record (0x42D bytes).
+export function netSetup1DBA99(m, net) {
+  login1E05C0(m, net); // [STATIC] DD 0x1DBA99
+  const me = m.u16(m.dg.d20c8c0); // [STATIC] DD 0x1DBA9E 0x1E11A0 (MOV AX,[0x20C8C0])
+  m.setU16(m.g.x214b46, me); // [STATIC] DD 0x1DBAA5
+  run1DBAF0(m, me); // [STATIC] DD 0x1DBAAD..0x1DBAB3
+  const stride = m.build.player.stride, a = m.g.x2124cc + stride * me;
+  return Uint8Array.from({ length: stride }, (_, i) => m.u8(a + i));
 }
 // DD 0x1E05C0: network login, once ([0x20C8CC] guard). Region writes only ([STATIC] DD 0x1E05C0..0x1E08AD):
 // guard and busy flag [0x21A7B0] := 1, the 200-byte order block 0x21DA64 cleared (0x1F43C0), peer table
@@ -138,7 +145,7 @@ function login1E05C0(m, net) {
 // DD 0x1E0530: player-record exchange. For every player d < [0x20C8C2]: if d is me (peer state 2) my
 // record goes to every live peer (0x1E0DD0, SEND); if d is a live peer (1) its 0x42D-byte record is
 // received into record d (0x1E0F30, RECEIVE). A failed transfer re-LISTENs (0x1E0B30, NCB only).
-function records1E0530(m, net) {
+export function records1E0530(m, net) {
   const n = m.i16(m.dg.d20c8c2), stride = m.build.player.stride;
   for (let d = 0; d < n; d++) { // [STATIC] DD 0x1E0533..0x1E05B9
     if (m.u8(m.dg.d21a7c8 + d) !== 1) continue; // [STATIC] DD 0x1E0592 (me: sends only)

@@ -45,6 +45,7 @@ npm run test:render / test:blitters                # offline: pixel-exact render
 npm run test:boot / test:menu / test:session       # offline: boot, new game, title, front end, exit/debrief vs live dumps; full boot→mission closed loop
 npm run test:runtime                               # offline: the browser game loop driven by recorded sessions, every live dump compared
 npm run test:lockstep                              # offline: DD network sessions, both port machines in one process exchanging their own order slots
+npm run test:mp-loopback                           # offline: two port games through the multiplayer front end into a network mission over the in-memory transport (src/game/net/hub.js)
 node tools/oracle-menu.js <schedule.json> <dir> [--dump-frames] [--frames] [--until label:n]  # live: record boot/front end/mission stops (arm while INTRO runs)
 node tools/menu-inputs.js <dir> > <dir>/inputs.json # extract a recording's environment inputs
 node tools/oracle-trace.js N <dir> --poke tools/pokes/x.js  # live: inject test input (e.g. order slots) before each pass dump
