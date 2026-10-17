@@ -26,7 +26,9 @@ let poked = false;
 while (g.phase !== "pass") { if (!poked && g.phase === "frame" && g.screen === "map") { g.m.setU8(g.m.g.x2093ca, 1); g.m.setU8(g.m.g.x209060, country); poked = true; } g.step(); }
 const m = g.m, target = m.g.x220140 + 0x5c * pedIndex;
 // WINDOW=x,y: dry-run counterpart of tools/pokes/watch-window.js (ped <ped>'s state-40 window moved to cell x,y)
-if (process.env.WINDOW) { const [wx, wy] = process.env.WINDOW.split(",").map(Number); m.setU16(target + 0x2e, wx); m.setU16(target + 0x30, wy); }
+// WINDOW=follow: every pass while the ped is in state 40, its window and height follow agent 0 (WATCH_FOLLOW in the poke)
+const follow = () => { const a = m.g.x220140; if (m.u8(target + 0x19) !== 0x28) return; m.setU16(target + 0x2e, (m.i16(a + 4) >> 8) - 2); m.setU16(target + 0x30, (m.i16(a + 6) >> 8) - 3); m.setU16(target + 0x32, m.u16(a + 8)); };
+if (process.env.WINDOW && process.env.WINDOW !== "follow") { const [wx, wy] = process.env.WINDOW.split(",").map(Number); m.setU16(target + 0x2e, wx); m.setU16(target + 0x30, wy); }
 const out = {};
 let endAt = Infinity;
 for (let p = 0; p < passes && p < endAt; p++) {
@@ -39,6 +41,7 @@ for (let p = 0; p < passes && p < endAt; p++) {
     out[p] = [{ type: "mouse_move", x_abs: x, y_abs: y }, { type: "mouse_button", button: "left", pressed: true }, { type: "mouse_button", button: "left", pressed: false, delay_ms: 60 }];
     input.push({ mask: 1, buttons: 0, x, y }); input.push({ mask: 2, buttons: 1, x, y }); input.push({ mask: 4, buttons: 0, x, y });
   }
+  if (process.env.WINDOW === "follow") follow();
   g.step();
   if (g.phase !== "pass") { console.error(`pass ${p}: left the mission loop (${g.phase})`); break; }
   const st = m.u8(m.g.x214b2c);
