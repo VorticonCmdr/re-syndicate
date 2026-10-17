@@ -36,7 +36,7 @@
 //   0x20E742 / 0x20E76A: u16 per weapon id (refill price per round / full ammo) used by the right-click refill
 import { gate } from "./verdicts.js";
 import {
-  Unported, flic1F0588, fe, applyEvents, cursorDraw, cursorDone, copyBytes, hit1D6E50, teamAccept as teamAcceptSrc, swap206B89,
+  Unported, flic1F0588, fe, applyEvents, cursorDraw, cursorDone, copyBytes, hit1D6E50, teamAccept as teamAcceptSrc, teamAcceptHead, swap206B89,
 } from "./screens.js";
 import { run1CC840 } from "../sim/pacer.js";
 import { run1EA1C0 } from "./research-commit.js";
@@ -444,9 +444,10 @@ export function teamExit(m, ctx, L = fe(ctx).session.team) {
 }
 // ACCEPT from 0x1D6010: screens.js teamAccept (PROVEN on menu1-3). Note: it
 // does not call the 0x1EC860(2) audio hook of 0x1D6851.
-export function teamAccept(m, ctx) {
+export function teamAccept(m, ctx, { head = false } = {}) {
   gate(m, 0x1d3bf0); // [WF] build verdict (verdicts.js)
   fe(ctx).session.team = null;
+  if (head) return teamAcceptHead(m, ctx); // DD network: up to the team exit FLIC (state 12 follows)
   return teamAcceptSrc(m, ctx);
 }
 export { s16 };

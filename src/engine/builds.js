@@ -626,13 +626,17 @@ export const base = Object.freeze({
     x234662: 0x234662,
   }),
   dg: Object.freeze({
+    get d20b034() { throw new Error("DD-only global d20b034 read in build base"); },
     get d20b71c() { throw new Error("DD-only global d20b71c read in build base"); },
     get d20bc44() { throw new Error("DD-only global d20bc44 read in build base"); },
     get d20bc50() { throw new Error("DD-only global d20bc50 read in build base"); },
+    get d20c8a4() { throw new Error("DD-only global d20c8a4 read in build base"); },
+    get d20c8a6() { throw new Error("DD-only global d20c8a6 read in build base"); },
     get d20c8a8() { throw new Error("DD-only global d20c8a8 read in build base"); },
     get d20c8ac() { throw new Error("DD-only global d20c8ac read in build base"); },
     get d20c8be() { throw new Error("DD-only global d20c8be read in build base"); },
     get d20c8c0() { throw new Error("DD-only global d20c8c0 read in build base"); },
+    get d20c8c2() { throw new Error("DD-only global d20c8c2 read in build base"); },
     get d20c8c4() { throw new Error("DD-only global d20c8c4 read in build base"); },
     get d20c8c8() { throw new Error("DD-only global d20c8c8 read in build base"); },
     get d20c8cc() { throw new Error("DD-only global d20c8cc read in build base"); },
@@ -647,6 +651,8 @@ export const base = Object.freeze({
     get d214401() { throw new Error("DD-only global d214401 read in build base"); },
     get d217c12() { throw new Error("DD-only global d217c12 read in build base"); },
     get d217cee() { throw new Error("DD-only global d217cee read in build base"); },
+    get d217da8() { throw new Error("DD-only global d217da8 read in build base"); },
+    get d217f7e() { throw new Error("DD-only global d217f7e read in build base"); },
     get d21a7c8() { throw new Error("DD-only global d21a7c8 read in build base"); },
     get d21a7d4() { throw new Error("DD-only global d21a7d4 read in build base"); },
     get d21a7e0() { throw new Error("DD-only global d21a7e0 read in build base"); },
@@ -1315,13 +1321,17 @@ export const dd = Object.freeze({
     x234662: 0x23dee2, // obj4 +0x9880
   }),
   dg: Object.freeze({
+    d20b034: 0x20b034, // [STATIC] DD-only string \"data/mmultout.dat\" (18 bytes with NUL), copied to x20fe2c at the multiplayer map screen exit (0x1E0472..0x1E0485) before the exit FLIC.
     d20b71c: 0x20b71c, // [WF] DD-only word: countdown decremented (unsigned, when > 0) at the top of the DD effects routine 0x1D4610 (0x1D4617..0x1D4626); its only other references are effect handlers 0x1D47B4 / 0x1D490E / 0x1D4A6E (xrefs 0x1D47B7, 0x1D47DA, 0x1D4911, 0x1D4934, 0x1D4A71, 0x1D4A93); no base counterpart (base 0x1D2BB0 has no prologue)
     d20bc44: 0x20bc44, // [STATIC] DD-only dword table (3 language pointers: "AGENT KILLED" / "AGENT TUE" / "AGENTE UCCISO"), read by the network branch of DD 0x1E30E0 (0x1E30ED..0x1E30F2, [EAX*4 + 0x20BC44], AL = language [0x216D09]) as the first panel line into x214594. Base 0x1E0310 has no network branch; the linear DD-base offset of the neighbouring 0x20BCD4 (= x208498) lands on base country names, so there is no base counterpart.
     d20bc50: 0x20bc50, // [STATIC] DD-only dword table ("GAME ACTIVE" / "JEU ACTIVE" / "GIOCO ATTIVO"), read by the network branch of DD 0x1E30E0 (0x1E310E, [EAX*4 + 0x20BC50]) as the second panel line into x2145a4. No base counterpart (as d20bc44).
+    d20c8a4: 0x20c8a4, // [STATIC] DD-only byte: multiplayer level picked on the map screen 0x1E00B0 (row + 1, written 0x1E022C; 0 = none, ACCEPT tests it 0x1E0295; read again at the exit 0x1E04AF and by the frame's row highlight 0x1E0324).
+    d20c8a6: 0x20c8a6, // [STATIC] DD-only word: number of network players chosen on the multiplayer map screen 0x1E00B0 (buttons 10/11: 0x1E024A..0x1E0286, wraps 2..8), passed to 0x1E11B0 ([0x20C8C2]) at the exit 0x1E0452.
     d20c8a8: 0x20c8a8, // [WF] DD-only dword: DOS-memory block offset returned by 0x1E13C0 (DPMI 0x100 via int386 0x1F467A) in EAX, stored at 0x1E1276; DD network (IPX) layer, set up by main 0x1DDD60 via 0x1E11D0 / 0x1E1250 (no counterpart call in base main 0x1DB4D0; base 0x209086/0x20908A sit at the same +0x383A offset but belong to base's different network code and are not mapped)
     d20c8ac: 0x20c8ac, // [WF] DD-only word: DOS-memory block selector returned by 0x1E13C0 in DX, stored at 0x1E126F; 0x1E1250 returns 0 at once when it or 0x20C8A8 is nonzero (0x1E1252..0x1E1263); DD network (IPX) layer, set up by main 0x1DDD60 via 0x1E11D0 / 0x1E1250 (no counterpart call in base main 0x1DB4D0; base 0x209086/0x20908A sit at the same +0x383A offset but belong to base's different network code and are not mapped)
     d20c8be: 0x20c8be, // [WF] DD-only byte: network-available flag, 0 at 0x1E11F5 before the probe, 1 at 0x1E1209 when 0x1E1250 returns other than -1; DD network (IPX) layer, set up by main 0x1DDD60 via 0x1E11D0 / 0x1E1250 (no counterpart call in base main 0x1DB4D0; base 0x209086/0x20908A sit at the same +0x383A offset but belong to base's different network code and are not mapped)
     d20c8c0: 0x20c8c0, // [WF] DD-only word: compared with -1 at 0x1E11E2..0x1E11EC (probe only when -1; EXE image FFFF); DD network (IPX) layer, set up by main 0x1DDD60 via 0x1E11D0 / 0x1E1250 (no counterpart call in base main 0x1DB4D0; base 0x209086/0x20908A sit at the same +0x383A offset but belong to base's different network code and are not mapped)
+    d20c8c2: 0x20c8c2, // [STATIC] DD-only word: number of network players, set by 0x1E11B0 (MOV [0x20C8C2], AX at 0x1E11B4) from the multiplayer map screen exit 0x1E0461 and read as the loop bound of the peer loops (e.g. 0x1E0533 / 0x1E0553 in 0x1E0530).
     d20c8c4: 0x20c8c4, // [WF] DD-only dword: buffer pointer argument of 0x1E11D0 (0x1E11D4); main passes the level block 0x2219B8 (0x1DDEAB); DD network (IPX) layer, set up by main 0x1DDD60 via 0x1E11D0 / 0x1E1250 (no counterpart call in base main 0x1DB4D0; base 0x209086/0x20908A sit at the same +0x383A offset but belong to base's different network code and are not mapped)
     d20c8c8: 0x20c8c8, // [WF] DD-only dword: buffer size argument of 0x1E11D0 (0x1E11DD); main passes 0x23DEE2 - 0x2219B8 (0x1DDE8E..0x1DDE93); DD network (IPX) layer, set up by main 0x1DDD60 via 0x1E11D0 / 0x1E1250 (no counterpart call in base main 0x1DB4D0; base 0x209086/0x20908A sit at the same +0x383A offset but belong to base's different network code and are not mapped)
     d20c8cc: 0x20c8cc, // [STATIC] DD-only: login once-guard byte, := 0 by the own network leave 0x1E1030 [STATIC] DD 0x1E105A ([PROVEN] by game/traces/mpleave-*, ledger)
@@ -1336,6 +1346,8 @@ export const dd = Object.freeze({
     d214401: 0x214401, // [WF] DD-only table: +0x11 word of the second copy of the mod records (record base 0x2143F0, stride 0x1F5, 20 records; DD new game 0x1D9FAA, +1 dword 0x2143F1 at 0x1DA062, +0x13 progress 0x214403 at 0x1DA000, +0x1F4 0x2145E4 at 0x1DA02A); base new game has one table only
     d217c12: 0x217c12, // [WF] DD-only constant table: 50 country flag bytes; DD 0x1D9A80 (called at the end of DD new game, 0x1DA1F7) gives every flagged country the owner byte [g.x214b46] (0x1D9A95..0x1D9AAF); no base counterpart call in base new game 0x1D78B0
     d217cee: 0x217cee, // [WF] DD-only constant table: initial research costs for the primary weapon (18 words) and mod (20 words at +0x24) records, read by DD new game 0x1D9EBE/0x1D9EEF and 0x1D9F91 ([0x217CEE + 0x24 + 2i]); the table at 0x217CA2 (g.x20f4a4, base 0x20F4A4) feeds the DD-only second copy
+    d217da8: 0x217da8, // [STATIC] DD-only table of the multiplayer levels, 6-byte rows, word +0 = mission number stored into [0x214B5E] (DD 0x21B4C4) by the map screen 0x1E00B0 (0x1E023A, 0x1E04C0).
+    d217f7e: 0x217f7e, // [STATIC] DD-only button table of the multiplayer map screen 0x1E00B0 (10-byte rows as hit1D6E50 reads them, end code 0xE): hit tests 0x1E01BF / 0x1E01E7 (0x1D90B0), row text positions 0x1E0386 / 0x1E0393.
     d21a7c8: 0x21a7c8, // [STATIC] DD-only: network peer-state table, 8 bytes (2 = me, nonzero = live peer), rebuilt from the NCB states by 0x1E0CA0 [STATIC] DD 0x1E0CB1, read by 0x1E0500 ([PROVEN] by game/traces/mpleave-*, ledger)
     d21a7d4: 0x21a7d4, // [STATIC] DD-only: network DOS buffer descriptor (real-mode segment +0, offset dword +2, selector +6) filled by 0x1E1F60 (DPMI 0x100), second buffer [STATIC] DD 0x1E12B2 ([PROVEN] by game/traces/dd-netboot1, ledger)
     d21a7e0: 0x21a7e0, // [STATIC] DD-only: network DOS buffer descriptor, first buffer of 0x1E1250 [STATIC] DD 0x1E129F (same layout as 0x21A7D4) ([PROVEN] by game/traces/dd-netboot1, ledger)

@@ -79,5 +79,23 @@
  },
  "d21a7c8": {
   "why": "[STATIC] DD-only: network peer-state table, 8 bytes (2 = me, nonzero = live peer), rebuilt from the NCB states by 0x1E0CA0 [STATIC] DD 0x1E0CB1, read by 0x1E0500 ([PROVEN] by game/traces/mpleave-*, ledger)"
+ },
+ "d20c8a4": {
+  "why": "[STATIC] DD-only byte: multiplayer level picked on the map screen 0x1E00B0 (row + 1, written 0x1E022C; 0 = none, ACCEPT tests it 0x1E0295; read again at the exit 0x1E04AF and by the frame's row highlight 0x1E0324)."
+ },
+ "d20c8a6": {
+  "why": "[STATIC] DD-only word: number of network players chosen on the multiplayer map screen 0x1E00B0 (buttons 10/11: 0x1E024A..0x1E0286, wraps 2..8), passed to 0x1E11B0 ([0x20C8C2]) at the exit 0x1E0452."
+ },
+ "d217f7e": {
+  "why": "[STATIC] DD-only button table of the multiplayer map screen 0x1E00B0 (10-byte rows as hit1D6E50 reads them, end code 0xE): hit tests 0x1E01BF / 0x1E01E7 (0x1D90B0), row text positions 0x1E0386 / 0x1E0393."
+ },
+ "d217da8": {
+  "why": "[STATIC] DD-only table of the multiplayer levels, 6-byte rows, word +0 = mission number stored into [0x214B5E] (DD 0x21B4C4) by the map screen 0x1E00B0 (0x1E023A, 0x1E04C0)."
+ },
+ "d20b034": {
+  "why": "[STATIC] DD-only string \\\"data/mmultout.dat\\\" (18 bytes with NUL), copied to x20fe2c at the multiplayer map screen exit (0x1E0472..0x1E0485) before the exit FLIC."
+ },
+ "d20c8c2": {
+  "why": "[STATIC] DD-only word: number of network players, set by 0x1E11B0 (MOV [0x20C8C2], AX at 0x1E11B4) from the multiplayer map screen exit 0x1E0461 and read as the loop bound of the peer loops (e.g. 0x1E0533 / 0x1E0553 in 0x1E0530)."
  }
 }

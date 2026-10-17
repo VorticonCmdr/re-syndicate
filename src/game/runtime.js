@@ -323,6 +323,7 @@ export class Game {
       case "mainMenu": return this.mainMenuStep();
       case "configure": return this.configureStep();
       case "loadSave": return this.loadSaveStep();
+      case "multi": return this.multiStep();
       case "frame": return this.frameStep();
       case "loading": return this.loadingStep();
       case "pass": return this.passStep();
@@ -442,6 +443,7 @@ export class Game {
       this.phase = "debrief";
       return { free: true };
     }
+    if (s === 12) return this.multiEnter(); // DD network: the multiplayer map screen after team ACCEPT
     const screen = SCREEN[s];
     if (!screen) { const a = at(this.build, 0x1eb8eb, 0x1ee6f2); throw new Unported(a, `unported path at MAIN 0x${a.toString(16).toUpperCase()} (screen state ${s})`); }
     this.entry = "dispatch";
@@ -566,6 +568,40 @@ export class Game {
     this.applyLate(inp);
     return this.frontExit("data/mlosaout.dat", next);
   }
+  // DD multiplayer map screen 0x1E00B0 (state 12): the 0x1EEE10(12) entry through screens.js, then the
+  // screen's own entry (menus.js multiEntry) up to its loop head.
+  multiEnter() {
+    const env = this.envFor("enter", { state: 12 });
+    const inp = this.take("enter", { state: 12 });
+    this.setFrontEnv(env);
+    const ev = [...this.pending.splice(0), ...(inp.events ?? [])];
+    for (const e of keysOnly(ev)) keyEvent(this.m, e.key & 0xff);
+    const es = S.enterScreen(this.m, this.ctx, 12, mouseOnly(ev), this.heads);
+    if (es?.quit) { const q = M.quitFromTop(this.m, this.ctx, this.heads); return this.quit(q.quit); }
+    this.queueFlic(this.entryFlic(12), 5);
+    this.sync("multiScreen"); // 0x1E00B0
+    M.multiEntry(this.m, this.ctx);
+    this.sync("multiFrame"); // 0x1E02D2
+    this.phase = "multi";
+    return { free: true };
+  }
+  multiStep() {
+    const env = this.envFor("multi");
+    const inp = this.take("multi");
+    this.setFrontEnv(env);
+    const ev = [...this.pending.splice(0), ...(inp.events ?? [])];
+    const r = M.multiFrame(this.m, this.ctx, ev);
+    if (r === null) { this.applyLate(inp); this.sync("multiFrame"); return { free: true }; }
+    const next = M.multiExit(this.m, this.ctx); // "data/mmultout.dat"
+    this.applyLate(inp);
+    if (next !== 10) return this.frontExit("data/mmultout.dat", next); // MENU: dispatcher -> 0x1EEE10(0)
+    this.queueFlic("data/mmultout.dat", 5);
+    const quit = S.teamAcceptTail(this.m, this.ctx); // ACCEPT: the dispatcher's state-10 exit ("LOADING MULTIPLAYER")
+    this.sync("frontendExit"); // 0x1C4221
+    if (quit) { this.phase = "quit"; this.quitAL = quit; return { quit: true }; }
+    this.phase = "loading";
+    return { free: true };
+  }
   // A free-running screen returned `next`; the dispatcher goes on to 0x1EBF20(next).
   frontExit(flic, next) {
     this.sync("enterScreen");
@@ -601,6 +637,18 @@ export class Game {
       const inp2 = this.take("accept");
       this.pending.push(...(inp2.events ?? []));
       this.setFrontEnv(env2);
+      if (this.build.id === "dd" && this.m.u8(this.m.g.x214b75) !== 0) { // [STATIC] DD 0x1EEA0B..0x1EEA1C: 10 -> state 12
+        teamAccept(this.m, this.ctx, { head: true }); // team locals cleared, team exit FLIC
+        // input that arrived after ACCEPT reaches the ISRs during the exit FLIC, before 0x1EEE10(12)
+        for (const e of this.pending.splice(0)) { if (e.key !== undefined) keyEvent(this.m, e.key & 0xff); else mouseEvent(this.m, e); }
+        this.sync("enterScreen");
+        this.queueFlic(EXIT_FLIC.team, 5);
+        this.screen = null;
+        this.state = 12;
+        this.phase = "enter";
+        this.entry = "dispatch";
+        return { free: true };
+      }
       const quit = teamAccept(this.m, this.ctx); // team.js: clears the team locals, then the [PROVEN] screens.js teamAccept
       this.sync("frontendExit"); // 0x1C4221
       this.queueFlic(EXIT_FLIC.team, 5);

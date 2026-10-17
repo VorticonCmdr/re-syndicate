@@ -794,6 +794,64 @@ export function loadSaveExit(m, ctx) {
   return L.ret;
 }
 
+// ------------------------------------------------------------ multiplayer map screen (DD only)
+// [STATIC] DD 0x1E00B0 (dispatcher state 12, CALL at 0x1EEA6B): entered after team ACCEPT in a
+// network game. Rows 0..9 pick a level (mission number [0x214B5E] from the DD table 0x217DA8,
+// 6-byte rows), buttons 10 / 11 step the player count [0x20C8A6] (2..8, wrapping), 12 ACCEPT (only
+// once a level is picked: returns 10), 13 MENU (returns 0). Hit tests 0x1D90B0 = hit1D6E50 on the
+// DD-only table 0x217F7E (end code 0xE); jump table 0x1E0070. Drawing (title 0x1EFA40, rows and
+// counts 0x1EFF30, logo 0x1CDE90, highlights 0x204030) writes no region bytes.
+export function multiEntry(m, ctx) {
+  if (m.build.id !== "dd") throw new Unported(0x1e00b0, "multiplayer map screen (DD only)");
+  m.setU16(m.g.x214b5e, 0x5a); // [STATIC] DD 0x1E00CA..0x1E00D6
+  m.setU8(m.g.x214b6f, 0); // [STATIC] DD 0x1E00DD
+  m.setU8(m.g.x214b6e, 0); // [STATIC] DD 0x1E00E3
+  m.setU8(m.g.x214b75, 1); // [STATIC] DD 0x1E00F7..0x1E00FA
+  fe(ctx).session.multi = { btn: 0xe, exit: 0, ret: 7 }; // [STATIC] DD 0x1E00BA..0x1E00CF (EBP = 7, [ESP+0x104] = 0xE, [ESP+0x100] = 0)
+}
+// One iteration from the loop head 0x1E02D2 to the back edge (0x1E02CC). Returns true when it exits.
+export function multiFrame(m, ctx, events = []) {
+  const L = fe(ctx).session.multi;
+  if (!L) throw new Unported(0x1e00b0, "multiplayer screen locals missing (enter through state 12)");
+  applyEvents(m, ctx, events); // 0x1EED10 / 0x1EFB30 / 0x1EFBD0 (input; drawing)
+  const T = m.dg.d217f7e;
+  if (m.u8(m.g.x214b6f) !== 0) { m.setU8(m.g.x214b6f, 0); L.btn = hit1D6E50(m, T, 1, 0xe); } // [STATIC] DD 0x1E01B0..0x1E01D2
+  if (L.btn === 0xe) L.btn = hit1D6E50(m, T, 0, 0xe); // [STATIC] DD 0x1E01D9..0x1E01F4 (keys)
+  const b = L.btn;
+  if (b <= 9) { // [STATIC] DD 0x1E021A..0x1E0248 level row
+    m.setU8(m.dg.d20c8a4, (b + 1) & 0xff);
+    m.setU16(m.g.x214b5e, m.u16(m.dg.d217da8 + 6 * b));
+  } else if (b === 10) { // [STATIC] DD 0x1E024A..0x1E0268 players + 1, above 8 -> 2
+    const n = (m.u16(m.dg.d20c8a6) + 1) & 0xffff;
+    m.setU16(m.dg.d20c8a6, (n << 16 >> 16) > 8 ? 2 : n);
+  } else if (b === 11) { // [STATIC] DD 0x1E026A..0x1E0286 players - 1, below 2 -> 8
+    const n = (m.u16(m.dg.d20c8a6) - 1) & 0xffff;
+    m.setU16(m.dg.d20c8a6, (n << 16 >> 16) < 2 ? 8 : n);
+  } else if (b === 12) { // [STATIC] DD 0x1E0295..0x1E02A5 ACCEPT
+    if (m.u8(m.dg.d20c8a4) !== 0) { L.exit = 1; L.ret = 10; }
+  } else if (b === 13) { L.exit = 1; L.ret = 0; } // [STATIC] DD 0x1E0288..0x1E028C MENU
+  cursorDraw(m); // [STATIC] DD 0x1E02AC (0x1F870E); 0x1E02B1 0x1EEDB0 present
+  cursorDone(m); // [STATIC] DD 0x1E02B8 (0x1F8789)
+  L.btn = 0xe; // [STATIC] DD 0x1E02B6 / 0x1E02BD
+  return L.exit ? true : null; // [STATIC] DD 0x1E02C4..0x1E02CC
+}
+// 0x1E0452..0x1E04D5: the player count to the network layer (0x1E11B0: [0x20C8C2] = n), exit FLIC
+// "data/mmultout.dat" (0x20B034, 18 bytes), mission number from the picked level, network flag.
+export function multiExit(m, ctx) {
+  const L = fe(ctx).session.multi;
+  m.setU16(m.dg.d20c8c2, m.u16(m.dg.d20c8a6)); // [STATIC] DD 0x1E0452..0x1E0461 -> 0x1E11B4
+  setU32(m, m.g.x20909c, 1); // [STATIC] DD 0x1E0466
+  setU32(m, m.g.x209094, 0); // [STATIC] DD 0x1E046C
+  m.setU8(m.g.x214b6f, 0); // [STATIC] DD 0x1E0489
+  outFlic(m, ctx, m.dg.d20b034, 18); // [STATIC] DD 0x1E0472..0x1E04A0 (copy, 0x1EF810(2), FLIC 0x1F3568)
+  // [STATIC] DD 0x1E04A8 0x1EED60 (background copy)
+  const lv = m.u8(m.dg.d20c8a4);
+  m.setU16(m.g.x214b5e, m.u16(m.dg.d217da8 + 6 * ((lv - 1) | 0))); // [STATIC] DD 0x1E04AD..0x1E04C8
+  m.setU8(m.g.x214b75, 1); // [STATIC] DD 0x1E04CE
+  fe(ctx).session.multi = null;
+  return L.ret; // [STATIC] DD 0x1E04D5 (EAX = EBP)
+}
+
 // ------------------------------------------------------------ debrief 0x1CD020
 // DEBRIEF_BUTTONS = g.x20f838 // 0 REPLAY 'R', 1 ACCEPT ENTER, 2 MENU ESC, end 3
 // Entry up to the loop sync 0x1CD7D0: button-release wait, latch clears,

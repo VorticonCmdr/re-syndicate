@@ -651,6 +651,13 @@ export function hit1D6E50(m, table, mouse, end) {
 // From 0x1D6010 (ACCEPT) through the team exit, the dispatcher exit and the
 // return to 0x1C4221.
 export function teamAccept(m, ctx) {
+  teamAcceptHead(m, ctx);
+  return teamAcceptTail(m, ctx);
+}
+// Up to the team's exit FLIC (the team function returns 10). In a DD network game the dispatcher
+// case 7 turns that 10 into state 12, the multiplayer map screen (menus.js multiEntry), and only its
+// ACCEPT continues with teamAcceptTail ([STATIC] DD 0x1EE9FA..0x1EEA1C).
+export function teamAcceptHead(m, ctx) {
   gate(m, 0x1d3bf0); // [WF] build verdict (verdicts.js)
   const pr = rec(m);
   setU32(m, m.g.x214acc, (Math.imul(m.u16(pr + 0xa), 365) + m.u16(pr + 8)) >>> 0); // [WF] MAIN 0x1D5FE1..0x1D6015
@@ -663,6 +670,8 @@ export function teamAccept(m, ctx) {
   copyBytes(m, m.g.x20fe2c, m.g.x2041b8, 17); // [WF] MAIN 0x1D6844..0x1D6848 "data/mselout.dat"
   m.setU8(m.g.x214b6f, 0); // [WF] MAIN 0x1D684B
   flic1F0588(m, ctx, 0, 0, m.g.x20f988); // [WF] MAIN 0x1D6862
+}
+export function teamAcceptTail(m, ctx) {
   // dispatcher: state 10 -> 0x1EBC38 .. exit 0x1EBC66
   dispatcherTail(m, 10);
   setU32(m, m.g.x209094, 0); // [WF] MAIN 0x1EBC79
@@ -694,6 +703,7 @@ export function enterScreen(m, ctx, state, events, hooks = {}) {
   if (state === 2) { setU32(m, m.g.x20909c, 0); mapEntry(m, ctx); return; } // [WF] MAIN 0x1EBB59..0x1EBB66
   if (state === 9) { m.setU8(m.g.x214b75, 0); briefEntry(m, ctx); return; } // [WF] MAIN 0x1EBBEF..0x1EBC03
   if (state === 7) { teamEntry(m, ctx); return; } // [WF] MAIN 0x1EBBE1 (team.js: same data writes + the stack locals)
+  if (state === 12 && m.build.id === "dd") return; // DD 0x1EEA6B -> 0x1E00B0: the runtime runs menus.js multiEntry
   if (state === 11) { researchEntry(m, ctx); return; } // [WF] dispatcher case 11 -> 0x1E8B00 (research.js, drafts/team2; UNVERIFIED)
   throw new Unported(0x1eb8eb, `screen state ${state}`);
 }
