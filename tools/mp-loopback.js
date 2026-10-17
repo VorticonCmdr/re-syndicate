@@ -4,21 +4,33 @@
 // `passes` mission passes in lockstep (scripted walk orders on player 0). The original's own desync
 // check (0x1DBA09..0x1DBA6B: a peer slot's +0x13 differs from mine) stops the run as Unported; at the
 // end the level blocks of all games are compared.
-//   node tools/mp-loopback.js [passes] [--players n] [--level k]
+//   node tools/mp-loopback.js [passes] [--players n] [--level k] [--session]
+// --session: the live transport (src/game/net/session.js, star through the host) over in-memory
+// links with asynchronous delivery, instead of the synchronous hub.
 import { readFileSync } from "node:fs";
 import { Disc } from "../src/disc.js";
 import { Game, loadGameData } from "../src/game/runtime.js";
 import { DefaultEnv, ScriptedInput, click } from "../src/game/providers.js";
 import { Hub } from "../src/game/net/hub.js";
+import { NetSession, linkPair } from "../src/game/net/session.js";
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? Number(args.splice(i, 2)[1]) : d; };
 const n = opt("--players", 2), level = opt("--level", 1);
 const passes = Number(args[0] ?? 200);
 const disc = new Disc(new Uint8Array(readFileSync("game/CD/Syndicate.bin")));
 const data = await loadGameData({ exe: new Uint8Array(readFileSync("game/exe/builds/DATADISK_MAIN.EXE")), disc, root: "DATADISK/DATA" });
-const hub = new Hub(n);
+const useSession = args.includes("--session");
+if (useSession) args.splice(args.indexOf("--session"), 1);
+let endpoints;
+if (useSession) {
+  const host = new NetSession({ host: true });
+  endpoints = [host];
+  for (let i = 1; i < n; i++) { const [a, b] = linkPair(); const j = new NetSession({ host: false }); host.addJoiner(a); j.connect(b); endpoints.push(j); }
+  await new Promise((r) => setTimeout(r, 10));
+  host.start();
+} else endpoints = new Hub(n).endpoints;
 const key = (k) => [{ key: k }, { key: k | 0x80 }];
-const games = hub.endpoints.map((net, i) => {
+const games = endpoints.map((net, i) => {
   const input = new ScriptedInput([
     { phase: "title", after: 3, events: click(320, 100) },
     { phase: "mainMenu", after: 30, events: key(0x3e) }, // F4
@@ -33,6 +45,7 @@ const t0 = Date.now();
 for (let guard = 0; guard < 2_000_000; guard++) {
   if (games.every((g) => g.passes >= passes)) break;
   for (const g of games) if (g.passes < passes) g.step();
+  if (useSession && guard % 8 === 0) await new Promise((r) => setImmediate(r)); // let the links deliver
 }
 for (const [i, g] of games.entries()) console.log(`game ${i}: ${g.stopped ? "STOPPED " + (g.stopped.message ?? g.stopped) + ", " : ""}phase ${g.phase}, me ${g.m.i16(g.m.g.x214b46)}, mission ${g.m.u16(g.m.g.x214b5e)}, passes ${g.passes}, counter ${g.m.u16(g.m.g.x21813c)}`);
 // The world (level block) must be identical on every machine; global differences are local state

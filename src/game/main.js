@@ -34,7 +34,44 @@ const image = c2d.createImageData(640, 480);
 let game = null, input = null, timer = null;
 const clock = { pacer: 0, dos: 0 };
 
-async function start(useLocal) {
+// ------------------------------------------------------------ multiplayer lobby (PeerJS)
+let session = null;
+const mpStatus = (t) => ($("mp-status").textContent = t);
+function showSession() {
+  if (!session) return;
+  const who = session.host ? `host (player 0), ${session.players()} player(s) connected` : session.me === null ? "connecting…" : `player ${session.me}`;
+  mpStatus(`${who}${session.n !== null ? `, game of ${session.n}` : ""}${session.gone.size ? `, left: ${[...session.gone].join(", ")}` : ""}`);
+  $("mp-go").disabled = !(session.host ? session.players() >= 2 : session.n !== null);
+}
+async function hostGame() {
+  const { hostSession } = await import("./net/peer.js");
+  mpStatus("Contacting the PeerJS server…");
+  const r = await hostSession().catch((e) => { mpStatus(`PeerJS: ${e.message ?? e}`); return null; });
+  if (!r) return;
+  session = r.session;
+  $("mp-code").value = r.id;
+  session.onChange(showSession);
+  showSession();
+  mpStatus(`Hosting. Give the other players this code: ${r.id}`);
+}
+async function joinGame() {
+  const code = $("mp-code").value.trim();
+  if (!code) return mpStatus("Enter the host's code.");
+  const { joinSession } = await import("./net/peer.js");
+  mpStatus("Connecting…");
+  session = await joinSession(code).catch((e) => { mpStatus(`PeerJS: ${e.message ?? e}`); return null; });
+  if (!session) return;
+  session.onChange(showSession);
+  showSession();
+}
+$("mp-host").addEventListener("click", hostGame);
+$("mp-join").addEventListener("click", joinGame);
+$("mp-go").addEventListener("click", () => {
+  if (session?.host && session.n === null) session.start();
+  start(!$("cd").files.length, session).catch((e) => { console.error(e); status(`Error: ${e.message}`); });
+});
+
+async function start(useLocal, net = null) {
   let cdBytes;
   if (useLocal) {
     const r = await fetch("/__local-game/cd");
@@ -65,7 +102,9 @@ async function start(useLocal) {
   if ($("intro")?.checked ?? true) await runIntro(disc, dir, root, $("sound").checked).catch((e) => console.warn("intro:", e));
   input = new QueueInput();
   const saves = await indexedDbSaves({ pathOf: build.id === "dd" ? ddSavePath : undefined }); // load/save screen: c:/synd/save/NN.gam kept in IndexedDB
-  game = new Game({ ...data, env: new DefaultEnv(), input, audio, saves, render: true, recover: true });
+  if (net && build.id !== "dd") return status("Network games need American Revolt (DATADISK) data and MAIN.EXE.");
+  // network: the boot finds the network driver; the session is the game's transport (src/game/net/session.js)
+  game = new Game({ ...data, env: new DefaultEnv(undefined, undefined, { network: !!net }), input, audio, saves, render: true, recover: true, net });
   clock.pacer = clock.dos = performance.now();
   canvas.focus();
   tick();
