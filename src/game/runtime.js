@@ -68,8 +68,8 @@ import { drawWorld } from "../engine/sim/sprites.js";
 import { run1E1110 } from "../engine/sim/panel.js";
 import { cursorPick } from "../engine/sim/cursor.js";
 import { run1E08B0, run1EC920 } from "../engine/sim/passhead.js";
-import { run1D9590, run1C9B40 } from "../engine/sim/orders.js";
-import { missionStart } from "../engine/sim/missionstart.js";
+import { run1D9590, run1C9B40, order1D9A40 } from "../engine/sim/orders.js";
+import { missionStart, missionStartNet } from "../engine/sim/missionstart.js";
 import { mainImage } from "../engine/exe.js";
 import { loadAssets } from "../engine/assets.js";
 import { bootState, enterGame } from "../engine/frontend/boot.js";
@@ -568,6 +568,23 @@ export class Game {
     this.applyLate(inp);
     return this.frontExit("data/mlosaout.dat", next);
   }
+  // DD network exchange of mission pass k (0x1E04F0): the transport (env "netExchange") hands the peers'
+  // order slots and the peer-state table; applied as ctx.netDD.exchange. Returns the netDD or null.
+  netExchange(k) {
+    const e = this.envFor("netExchange", { pass: k });
+    if (!e?.slots) return null;
+    const m = this.m, O = m.build.order;
+    const nd = {
+      exchange: (mm) => {
+        for (const [p, bytes] of Object.entries(e.slots)) mm.bytes.set(bytes, mm.offset(mm.g.x214604 + O.stride * Number(p), O.stride));
+        for (let p = 0; p < 8; p++) mm.setU8(mm.dg.d21a7c8 + p, e.peers[p]);
+      },
+      isPeer: (p) => e.peers[p] === 1,
+      desync: (p) => { throw new Unported(0x1dba4f, `network desync: slot ${p} record +0x13 differs (0x206DEC white flash)`); },
+    };
+    nd.exchange(m);
+    return nd;
+  }
   // DD multiplayer map screen 0x1E00B0 (state 12): the 0x1EEE10(12) entry through screens.js, then the
   // screen's own entry (menus.js multiEntry) up to its loop head.
   multiEnter() {
@@ -684,18 +701,34 @@ export class Game {
     run1D77E0(m, { brackets: br }); // 0x1C4229
     this.sync("bracketB");
     this.pending.push(...(this.take("bracketC").events ?? []));
-    run1D9720(m, { brackets: br }); // 0x1C422E
+    // network game: the transport's login / record-exchange results (env "net", see brackets.js run1DBA90)
+    const net = m.u8(m.g.x214b75) === 1 ? this.envFor("net") : undefined;
+    run1D9720(m, { brackets: br, net: net?.me === undefined ? undefined : net }); // 0x1C422E
     this.sync("bracketC");
     if (!loopContinues(m)) { const a = at(m, 0x1c423e, 0x1c5a8e); throw new Unported(a, `unported path at MAIN 0x${a.toString(16).toUpperCase()} (mission loop not entered)`); }
     // pass-0 head (EBX = 0): no 0x1E08B0; orders 0x1D9590 slot 0 code 1 -> 0x1D92E0
-    if (m.u8(m.g.x214b75) !== 0) { const a = at(m, 0x1c4263, 0x1c5ab3); throw new Unported(a, `unported path at MAIN 0x${a.toString(16).toUpperCase()} (0x1D95B0 network orders)`); }
+    const network = m.u8(m.g.x214b75) !== 0;
+    let me = 0;
+    if (network) { // DD pass-0 head 0x1DBA00: exchange, desync check, slots before mine ([STATIC] DD 0x1DBA00..0x1DBA6B)
+      if (this.build.id !== "dd") { const a = at(m, 0x1c4263, 0x1c5ab3); throw new Unported(a, `unported path at MAIN 0x${a.toString(16).toUpperCase()} (0x1D95B0 network orders)`); }
+      const nx = this.netExchange(0);
+      if (!nx) throw new Unported(0x1dba02, "network game: no transport for the pass-0 exchange");
+      me = m.i16(m.g.x214b46);
+      const O = m.build.order, word13 = (p) => m.u16(m.g.x214604 + O.stride * p + 0x13);
+      for (let p = 0; p < 8; p++) if (word13(me) !== word13(p) && nx.isPeer(p)) nx.desync?.(p);
+      for (let p = 0; p < me; p++) { // code 1 on another player's slot only clears it ([STATIC] DD 0x1DBDBA -> 0x1DBEA3 -> 0x1DD6CC)
+        const c = m.g.x214604 + O.stride * p + O.code;
+        if (m.u8(c) === 1) m.setU8(c, 0); else order1D9A40(m, ctx, p);
+      }
+    }
     this.pending.push(...(this.take("missionStart").events ?? []));
     this.sync("missionStart"); // 0x1D92EB
     gate(m, 0x1d92e0); // before the (base-layout) start-load environment is asked for
     const sl = this.envFor("startLoad");
     this.pending.push(...(this.take("startLoad").events ?? [])); // events during the level load reach missionStart's queue
     ctx.startLoad = sl;
-    ctx.regs = undefined; // run1D92EB defaults: ESI = 0x20429C, BX = [0x214B5E]
+    // run1D92EB defaults: ESI = 0x20429C, BX = [0x214B5E]; network: BX = record 0 +0xB7 ([STATIC] DD 0x1DBDCE..0x1DBDDC)
+    ctx.regs = network ? { ebx: m.u16(m.g.x2124cc + 0xb7) } : undefined;
     run1D92EB(m, ctx);
     this.sync("setupDone"); // 0x1D9362
     const ms = this.envFor("missionStart", { n: this.missionStarts });
@@ -703,7 +736,7 @@ export class Game {
     const ev = [...this.pending.splice(0), ...(inp.events ?? [])];
     for (const e of keysOnly(ev)) keyEvent(m, e.key & 0xff);
     ctx.missionStart = { ...ms, mouse: mouseOnly(ev) };
-    missionStart(m, ctx); // .. 0x1C428E, EBX = 0
+    if (network) missionStartNet(m, ctx, me); else missionStart(m, ctx); // .. 0x1C428E, EBX = 0
     pacerAtSync(m, ctx); // DD: the pacer runs before its sync point 0x1C5AEC (step.js)
     this.missionStarts++;
     this.loop = 0;

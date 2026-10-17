@@ -626,6 +626,7 @@ export const base = Object.freeze({
     x234662: 0x234662,
   }),
   dg: Object.freeze({
+    get d207aa4() { throw new Error("DD-only global d207aa4 read in build base"); },
     get d20b034() { throw new Error("DD-only global d20b034 read in build base"); },
     get d20b71c() { throw new Error("DD-only global d20b71c read in build base"); },
     get d20bc44() { throw new Error("DD-only global d20bc44 read in build base"); },
@@ -653,6 +654,7 @@ export const base = Object.freeze({
     get d217cee() { throw new Error("DD-only global d217cee read in build base"); },
     get d217da8() { throw new Error("DD-only global d217da8 read in build base"); },
     get d217f7e() { throw new Error("DD-only global d217f7e read in build base"); },
+    get d21a7b0() { throw new Error("DD-only global d21a7b0 read in build base"); },
     get d21a7c8() { throw new Error("DD-only global d21a7c8 read in build base"); },
     get d21a7d4() { throw new Error("DD-only global d21a7d4 read in build base"); },
     get d21a7e0() { throw new Error("DD-only global d21a7e0 read in build base"); },
@@ -1321,6 +1323,7 @@ export const dd = Object.freeze({
     x234662: 0x23dee2, // obj4 +0x9880
   }),
   dg: Object.freeze({
+    d207aa4: 0x207aa4, // [STATIC] DD-only string \"data/hpal01.dat\" (16 bytes): the palette a network game loads (sprintf without arguments at DD 0x1DB32F..0x1DB339 when [0x21DB57] is set; the single-player branch formats \"data/hpal%02d.dat\" at 0x207AB4 from table 0x20B988).
     d20b034: 0x20b034, // [STATIC] DD-only string \"data/mmultout.dat\" (18 bytes with NUL), copied to x20fe2c at the multiplayer map screen exit (0x1E0472..0x1E0485) before the exit FLIC.
     d20b71c: 0x20b71c, // [WF] DD-only word: countdown decremented (unsigned, when > 0) at the top of the DD effects routine 0x1D4610 (0x1D4617..0x1D4626); its only other references are effect handlers 0x1D47B4 / 0x1D490E / 0x1D4A6E (xrefs 0x1D47B7, 0x1D47DA, 0x1D4911, 0x1D4934, 0x1D4A71, 0x1D4A93); no base counterpart (base 0x1D2BB0 has no prologue)
     d20bc44: 0x20bc44, // [STATIC] DD-only dword table (3 language pointers: "AGENT KILLED" / "AGENT TUE" / "AGENTE UCCISO"), read by the network branch of DD 0x1E30E0 (0x1E30ED..0x1E30F2, [EAX*4 + 0x20BC44], AL = language [0x216D09]) as the first panel line into x214594. Base 0x1E0310 has no network branch; the linear DD-base offset of the neighbouring 0x20BCD4 (= x208498) lands on base country names, so there is no base counterpart.
@@ -1348,6 +1351,7 @@ export const dd = Object.freeze({
     d217cee: 0x217cee, // [WF] DD-only constant table: initial research costs for the primary weapon (18 words) and mod (20 words at +0x24) records, read by DD new game 0x1D9EBE/0x1D9EEF and 0x1D9F91 ([0x217CEE + 0x24 + 2i]); the table at 0x217CA2 (g.x20f4a4, base 0x20F4A4) feeds the DD-only second copy
     d217da8: 0x217da8, // [STATIC] DD-only table of the multiplayer levels, 6-byte rows, word +0 = mission number stored into [0x214B5E] (DD 0x21B4C4) by the map screen 0x1E00B0 (0x1E023A, 0x1E04C0).
     d217f7e: 0x217f7e, // [STATIC] DD-only button table of the multiplayer map screen 0x1E00B0 (10-byte rows as hit1D6E50 reads them, end code 0xE): hit tests 0x1E01BF / 0x1E01E7 (0x1D90B0), row text positions 0x1E0386 / 0x1E0393.
+    d21a7b0: 0x21a7b0, // [STATIC] DD-only byte: network busy flag, := 1 at the login start (DD 0x1E05EB) and := 0 at its end (0x1E08A8); read by the timer ISRs (drafts/multiplayer/PROTOCOL.md).
     d21a7c8: 0x21a7c8, // [STATIC] DD-only: network peer-state table, 8 bytes (2 = me, nonzero = live peer), rebuilt from the NCB states by 0x1E0CA0 [STATIC] DD 0x1E0CB1, read by 0x1E0500 ([PROVEN] by game/traces/mpleave-*, ledger)
     d21a7d4: 0x21a7d4, // [STATIC] DD-only: network DOS buffer descriptor (real-mode segment +0, offset dword +2, selector +6) filled by 0x1E1F60 (DPMI 0x100), second buffer [STATIC] DD 0x1E12B2 ([PROVEN] by game/traces/dd-netboot1, ledger)
     d21a7e0: 0x21a7e0, // [STATIC] DD-only: network DOS buffer descriptor, first buffer of 0x1E1250 [STATIC] DD 0x1E129F (same layout as 0x21A7D4) ([PROVEN] by game/traces/dd-netboot1, ledger)

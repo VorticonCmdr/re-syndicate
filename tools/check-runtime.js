@@ -257,6 +257,28 @@ class RecordedSession {
       }
         return this.prologue(this.dump(this.dumpFrom(b)));
       case "exitTail": case "brackets": return { heapAfterFree: this.heap(this.dump(this.dumpFrom(b))) };
+      case "netExchange": { // DD pass-0 exchange 0x1E04F0: the peers' slots as received. FITTED (no .1dba07 dump in an
+        // oracle-menu recording): the slot in the pass-0 dump with its order code put back to 1 (code 1 on another
+        // player's slot is only cleared, DD 0x1DBEA3 -> 0x1DD6CC); peer states from the same dump.
+        const row = this.log.find((r) => r.seq >= b.seq && r.file && r.name === "pass0");
+        if (!row) return {};
+        const d = this.dump(row), at = (a) => a - DATA_ADDRESS, O = build.order, me = this.u16(d, build.g.x214b46);
+        const peers = [...d.subarray(at(build.dg.d21a7c8), at(build.dg.d21a7c8) + 8)];
+        const slots = {};
+        for (let p = 0; p < 8; p++) if (p !== me && peers[p] === 1) {
+          const s0 = Uint8Array.from(d.subarray(at(build.g.x214604 + O.stride * p), at(build.g.x214604 + O.stride * (p + 1))));
+          s0[O.code] = 1;
+          slots[p] = s0;
+        }
+        return { slots, peers };
+      }
+      case "net": { // DD network login results (transport, environment) from the dump after 0x1D9720 (bracketC)
+        const d = this.dump(this.dumpFrom(b)), at = (a) => a - DATA_ADDRESS, stride = build.player.stride;
+        const peers = [...d.subarray(at(build.dg.d21a7c8), at(build.dg.d21a7c8) + 8)];
+        const records = {};
+        for (let p = 0; p < 8; p++) if (peers[p] === 1) records[p] = d.subarray(at(build.g.x2124cc + stride * p), at(build.g.x2124cc + stride * (p + 1)));
+        return { me: this.u16(d, build.dg.d20c8c0), peers, records };
+      }
       case "startLoad": if (build.id === "base") return BOOT2_STARTLOAD;
         return this.startLoadEnv(this.dump(this.dumpFrom(b)));
       case "missionStart": if (build.id === "base") return { ...START1_INPUTS, mouse: undefined, dosAlloc: [{ ...START1_INPUTS.dosAlloc[0], selector: this.inputs.dosSelector }] };
@@ -285,7 +307,9 @@ class RecordedSession {
       else alloc.push(v);
     }
     const mission = this.u16(d, tr(0x214b5e)), pal = d[tr(0x2081a0) + mission - DATA_ADDRESS];
-    return { alloc, dosAlloc, heapGlobals: this.heap(d), rncTail: this.rncTail(d, "data/hpal" + String(pal).padStart(2, "0") + ".dat") };
+    // a DD network game loads the fixed "data/hpal01.dat" (DD 0x207AA4; missionstart.js)
+    const name = build.id === "dd" && d[tr(0x214b75) - DATA_ADDRESS] ? this.cstring(d, build.dg.d207aa4) : "data/hpal" + String(pal).padStart(2, "0") + ".dat";
+    return { alloc, dosAlloc, heapGlobals: this.heap(d), rncTail: this.rncTail(d, name) };
   }
   // Campaign after a won/lost mission (dd-win1): 0x1EC04F (DD 0x1EEF3x) reloads sound-1 (table 0x20FB40)
   // before the prologue, which then loads only table 0x20F9B4 (exit.js reload1EC04F). The prologue's

@@ -97,5 +97,11 @@
  },
  "d20c8c2": {
   "why": "[STATIC] DD-only word: number of network players, set by 0x1E11B0 (MOV [0x20C8C2], AX at 0x1E11B4) from the multiplayer map screen exit 0x1E0461 and read as the loop bound of the peer loops (e.g. 0x1E0533 / 0x1E0553 in 0x1E0530)."
+ },
+ "d21a7b0": {
+  "why": "[STATIC] DD-only byte: network busy flag, := 1 at the login start (DD 0x1E05EB) and := 0 at its end (0x1E08A8); read by the timer ISRs (drafts/multiplayer/PROTOCOL.md)."
+ },
+ "d207aa4": {
+  "why": "[STATIC] DD-only string \\\"data/hpal01.dat\\\" (16 bytes): the palette a network game loads (sprintf without arguments at DD 0x1DB32F..0x1DB339 when [0x21DB57] is set; the single-player branch formats \\\"data/hpal%02d.dat\\\" at 0x207AB4 from table 0x20B988)."
  }
 }

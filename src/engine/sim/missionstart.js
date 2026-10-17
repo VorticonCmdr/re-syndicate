@@ -31,9 +31,11 @@
 //   ail          optional sound-driver hooks (music stop/start), no data effect.
 // ctx (src/engine/sim/step.js context()) plus ctx.files: Map from the game's
 // DOS name ("data/hfnt01.dat") to the raw (packed) file bytes.
-import { run1D9590, run1C9B40 } from "./orders.js";
+import { run1D9590, run1C9B40, order1D9A40 } from "./orders.js";
 import { worldUpdate } from "./step.js";
 import { mouseEvent } from "./input.js";
+import { placeRecord } from "./tail/anim.js";
+import { Mem as TailMem } from "./tail/mem.js";
 import { freeObject, placeObject } from "./objects.js";
 import { dist1CB540 } from "./peds.js";
 import { unpack1F0AD4 } from "./rncstate.js";
@@ -333,9 +335,14 @@ function run1D9140(m, ctx, st) {
   if (m.u8(m.g.x214b75) === 0) run1C9590(m, ctx); // [WF] MAIN 0x1D918C..0x1D91A1
   run1D7680(m); // [WF] MAIN 0x1D91A6
   // 0x2001D7(0x12): video mode + INT 33h ranges; 0x200266(0): VGA latches. No region bytes.
-  if (m.u8(m.g.x214b75) !== 0) throw new Unported(m.build.id === "dd" ? 0x1db32f : 0x1d91c9, "network palette name"); // [WF] DD 0x1DB322..0x1DB32D
-  const pal = m.u8(m.g.x2081a0 + m.u16(m.g.x214b5e)); // [WF] MAIN 0x1D91DD..0x1D91EB
-  const name = `data/hpal${String(pal).padStart(2, "0")}.dat`; // [WF] MAIN 0x1D91FB sprintf("data/hpal%02d.dat") into dead stack
+  let name;
+  if (m.u8(m.g.x214b75) !== 0) { // network game: a fixed palette, sprintf(buf, "data/hpal01.dat") ([STATIC] DD 0x1DB32F..0x1DB339)
+    if (m.build.id !== "dd") throw new Unported(0x1d91c9, "network palette name");
+    name = cstring(m, m.dg.d207aa4);
+  } else {
+    const pal = m.u8(m.g.x2081a0 + m.u16(m.g.x214b5e)); // [WF] MAIN 0x1D91DD..0x1D91EB
+    name = `data/hpal${String(pal).padStart(2, "0")}.dat`; // [WF] MAIN 0x1D91FB sprintf("data/hpal%02d.dat") into dead stack
+  }
   load1CF1D0(m, ctx, st, name, u32(m, m.g.x2093a8)); // [WF] MAIN 0x1D920F
   // 0x200223([0x209398], 0): clears the heap screen; 0x200166: DAC upload. No region bytes.
   setU32(m, m.g.x209354, (u32(m, m.g.x209338) + 6) >>> 0); // [WF] MAIN 0x1D9234..0x1D9241
@@ -459,7 +466,14 @@ export function run1D8CB0(m, ctx, p, arg) {
     if (m.build.id === "dd") {
       m.setU16(ped + 0x20, 0); // [WF] DD 0x1DAEFB
       for (let o = 0x47; o <= 0x52; o++) m.setU8(ped + o, (o - 0x47) % 4 === 3 ? 0 : 0x80); // [WF] DD 0x1DAF01..0x1DAF25, 0x1DAF31, 0x1DAF43
-      if (m.u8(m.g.x214b75) !== 0) throw new Unported(0x1daf58, "DD network agent placement 0x1DFE00"); // [WF] DD 0x1DAF4A..0x1DAF56
+      if (m.u8(m.g.x214b75) !== 0) { // network: agent b placed on a 2x4 grid of half tiles around the thing after
+        // the team (ped b5 + 4, EBP set at DD 0x1DAE03..0x1DAE2C), 0x1DFE00(ped, x, y, z) ([STATIC] DD 0x1DAF58..0x1DAFA4)
+        const base = m.g.x220140 + PED_SIZE * (m.u8(pr + 0xb5) + 4);
+        const s16 = (v) => (v << 16) >> 16;
+        const x = s16((m.i16(base + 4) & 0xff00) + (((b - 1) >> 1) << 7) + 0x40); // [STATIC] DD 0x1DAF7E..0x1DAFA1 (CWDE)
+        const y = s16((m.u16(base + 6) & 0xff00) + (((b - 1) & 1) << 7) + 0x40); // [STATIC] DD 0x1DAF5F..0x1DAF7B (MOVSX DX)
+        placeRecord(new TailMem(m.level), ped, x, y, m.i16(base + 8)); // [STATIC] DD 0x1DAF58 z = MOVSX [EBP+8]
+      }
     }
     const sel = (m.u16(ped + 0x3c) & 6) >> 1; // [WF] MAIN 0x1D8DF7..0x1D8E14
     const t = jumpTarget(ctx, 0x1d8ca0, sel); // [WF] MAIN 0x1D8E1F (DD 0x1DAFC0, table 0x1DADA4 via tools/data/dd-code-map.json)
@@ -478,8 +492,13 @@ export function run1D8CB0(m, ctx, p, arg) {
   if (arg === 0x1002) return; // [WF] MAIN 0x1D8EE2
   for (let k = 0; k < 8; k++) { // [WF] MAIN 0x1D8EF6..0x1D8F76
     if (flag[k]) continue; // [WF] MAIN 0x1D8EFB
-    if (m.build.id === "dd" && m.u8(m.g.x214b75) !== 0) throw new Unported(0x1db0d0, "DD network: unused agent kept as a corpse"); // [WF] DD 0x1DB0C0..0x1DB0CE
     const ped = m.g.x220140 + PED_SIZE * (k + m.u8(pr + 0xb5)); // [WF] MAIN 0x1D8F02..0x1D8F37
+    if (m.build.id === "dd" && m.u8(m.g.x214b75) !== 0) { // network: the unused agent stays as a corpse ([STATIC] DD 0x1DB0C0..0x1DB0E3)
+      m.setU8(ped + 0x19, 0x1a); // [STATIC] DD 0x1DB0D0
+      m.setU16(ped + 0x1c, 0); // [STATIC] DD 0x1DB0D7
+      m.setU8(ped + 0xa, m.u8(ped + 0xa) | 1); // [STATIC] DD 0x1DB0D4..0x1DB0E0
+      continue;
+    }
     freeCarried(m, ped); // [WF] MAIN 0x1D8F39..0x1D8F59
     freeObject(m.level, ped - m.level.address); // [WF] MAIN 0x1D8F5C
     memset203A81(m, ped, 0, 0x5c); // [WF] MAIN 0x1D8F64..0x1D8F69
@@ -639,6 +658,43 @@ export function run1C4040(m, ctx) {
 // ------------------------------------------------------------ entry
 // inputs: ctx.missionStart (no default: these are per-run environment values;
 // check.mjs attaches START1_INPUTS for game/traces/start1).
+// DD network game, pass-0 head after the exchange (0x1DBA00 -> 0x1DBD50 for slots 0..7), from the
+// local player's slot `me` on: order code 1 with the network flag ([STATIC] DD 0x1DBDC2..0x1DBEBE):
+// the mission load 0x1DB620 ran (startload.js run1D92EB, mission word from record 0 +0xB7), then for
+// every k < 8: k < n players ([0x20C8C2], 0x1E11C0) rebuild team k (0x1DADC0(k, 2)) and record k +0xF
+// := k; other k set +0xA bit 0 on the 8 peds of team k. Then 0x1E34D0, code := 0, the slots after me
+// (0x1DBD50), and the rest of the DD network head (no 0x1C9B40; world update while [0x214B2C] & 1).
+export function missionStartNet(machine, ctx, me) {
+  const m = machine;
+  const inputs = ctx.missionStart;
+  if (!inputs) throw new Unported(0x1d9362, "mission-start inputs not supplied (ctx.missionStart)");
+  const st = { inputs, alloc: 0, dos: 0, lastBuf: null };
+  const code = m.g.x214604 + m.build.order.stride * me + m.build.order.code;
+  if (m.u8(code) !== 1) throw new Unported(0x1dbd97, `slot ${me} order code ${m.u8(code)}, expected 1`);
+  for (const e of inputs.mouse ?? []) mouseEvent(m, { mask: e.mask, x: e.x ?? m.u16(m.g.x2093c0), y: e.y ?? m.u16(m.g.x2093c2) });
+  run1D92E0Tail(m, ctx, st);
+  if (st.alloc > 0) {
+    if (!inputs.heapGlobals) throw new Unported(0x1f136c, "nmalloc state not supplied (inputs.heapGlobals)");
+    for (const [a, v] of Object.entries(inputs.heapGlobals)) setU32(m, Number(a), v);
+  }
+  const n = m.i16(m.dg.d20c8c2); // [STATIC] DD 0x1DBDC2 0x1E11C0, CWDE
+  for (let k = 0; k < 8; k++) { // [STATIC] DD 0x1DBDF3..0x1DBE76 (word k, unsigned bound 8)
+    if (k < n) {
+      run1D8CB0(m, ctx, k, 2); // [STATIC] DD 0x1DBE02..0x1DBE0B (0x1DADC0)
+      m.setU8(m.g.x2124cc + m.build.player.stride * k + 0xf, k); // [STATIC] DD 0x1DBE13..0x1DBE17 [0x21B4DB + 0x42D k]
+    } else for (let p = m.g.x220140 + PED_SIZE * 8 * k; p < m.g.x220140 + PED_SIZE * (8 * k + 8); p += PED_SIZE) m.setU8(p + 0xa, m.u8(p + 0xa) | 1); // [STATIC] DD 0x1DBE1F..0x1DBE65
+  }
+  run1E0670(m, ctx); // [STATIC] DD 0x1DBEA3..0x1DBEB9 (slot == me)
+  m.setU8(code, 0); // [STATIC] DD 0x1DBEBE
+  for (let p = me + 1; p < 8; p++) { // [STATIC] DD 0x1DBA6D..0x1DBA82 remaining slots
+    const c = m.g.x214604 + m.build.order.stride * p + m.build.order.code;
+    if (m.u8(c) === 1) m.setU8(c, 0); // code 1 on another player's slot only clears it (DD 0x1DBDBA -> 0x1DBEA3 -> 0x1DD6CC)
+    else order1D9A40(m, ctx, p);
+  }
+  if (m.u8(m.g.x214b2c) & 1) worldUpdate(m, ctx, { loop: 0 }); // [WF] DD 0x1C5AC4..0x1C5ACD
+  run1DBDE0(m); // 0x1C4279
+  run1C4040(m, ctx); // 0x1C4288 (EBX = 0)
+}
 export function missionStart(machine, ctx) {
   const m = machine;
   const inputs = ctx.missionStart;

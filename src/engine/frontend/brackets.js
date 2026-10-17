@@ -87,9 +87,9 @@ export function run1D97C0(m, p) {
 }
 
 // 0x1D9720: player selection; network branch not ported.
-export function run1D9720(m) {
+export function run1D9720(m, ctx = {}) {
   gate(m, 0x1d9720); // [WF] build verdict (verdicts.js)
-  if (m.build.id === "dd") return run1DBA90(m);
+  if (m.build.id === "dd") return run1DBA90(m, ctx.net);
   m.setU16(m.g.x214b46, 0); // [WF] MAIN 0x1D972E
   m.setU16(m.g.x214b3c, 1); // [WF] MAIN 0x1D9735 (word)
   if (m.u8(m.g.x214b75) === 1) throw new Unported(0x1d9741, "network game (0x1DE760/0x1DDD10/0x1DE2E0/0x1DDBA0)"); // [WF] MAIN 0x1D973C
@@ -100,11 +100,52 @@ export function run1D9720(m) {
 // DD 0x1DBA90 (American Revolt counterpart of 0x1D9720). Unlike base it does not
 // write the player count (base 0x1D9735 [0x214B3C] := 1) and clears the player
 // index only on the single-player path.
-function run1DBA90(m) {
-  if (m.u8(m.g.x214b75) === 1) throw new Unported(0x1dba99, "network game (DD 0x1E05C0/0x1E11A0/0x1DBAF0/0x1E0530)"); // [WF] DD 0x1DBA90..0x1DBA97
+// Network game ([0x214B75] == 1, [STATIC] DD 0x1DBA99..0x1DBACD): login 0x1E05C0, me = 0x1E11A0()
+// ([0x20C8C0]) into [0x214B46], 0x1DBAF0(me), then the player-record exchange 0x1E0530(me).
+// The NetBIOS side (NCBs in DOS memory: ADD NAME, LISTEN, CALL, SEND, RECEIVE) is the transport's; its
+// results reach the data region through `net` (environment): { me, peers (8 peer-state bytes as
+// 0x1E0CA0 rebuilds them: 2 = me, 1 = live peer), records: { [p]: 0x42D bytes received from p } }.
+function run1DBA90(m, net) {
+  if (m.u8(m.g.x214b75) === 1) {
+    if (!net) throw new Unported(0x1dba99, "network game: no transport (DD 0x1E05C0/0x1E11A0/0x1E0530)");
+    login1E05C0(m, net); // [STATIC] DD 0x1DBA99
+    const me = m.u16(m.dg.d20c8c0); // [STATIC] DD 0x1DBA9E 0x1E11A0 (MOV AX,[0x20C8C0])
+    m.setU16(m.g.x214b46, me); // [STATIC] DD 0x1DBAA5
+    run1DBAF0(m, me); // [STATIC] DD 0x1DBAAD..0x1DBAB3
+    records1E0530(m, net); // [STATIC] DD 0x1DBABB..0x1DBAC3
+    return;
+  }
   m.setU16(m.g.x214b46, 0); // [WF] DD 0x1DBACE..0x1DBAD2
   m.setU8(m.g.x214b75, 0); // [WF] DD 0x1DBAD9..0x1DBADD
   run1DBAF0(m, 0); // [WF] DD 0x1DBAD0..0x1DBAE3 PUSH 0, PUSH 0, CALL 0x1DBAF0
+}
+// DD 0x1E05C0: network login, once ([0x20C8CC] guard). Region writes only ([STATIC] DD 0x1E05C0..0x1E08AD):
+// guard and busy flag [0x21A7B0] := 1, the 200-byte order block 0x21DA64 cleared (0x1F43C0), peer table
+// cleared, [0x20C8C0] := -1 then the first index whose ADD NAME "SYND<k>" succeeds (transport: net.me),
+// LISTEN/CALL until every session is up (NCBs), peer table rebuilt by 0x1E0CA0 (net.peers), own order
+// code := 1, busy flag := 0.
+function login1E05C0(m, net) {
+  if (m.u8(m.dg.d20c8cc) !== 0) return; // [STATIC] DD 0x1E05CA..0x1E05D1
+  m.setU8(m.dg.d20c8cc, 1); // [STATIC] DD 0x1E05E5
+  m.setU8(m.dg.d21a7b0, 1); // [STATIC] DD 0x1E05EB
+  for (let i = 0; i < 0xc8; i++) m.setU8(m.g.x214604 + i, 0); // [STATIC] DD 0x1E05D7..0x1E05F1 memset(0x21DA64, 0, 200)
+  for (let k = 0; k < 8; k++) m.setU8(m.dg.d21a7c8 + k, 0); // [STATIC] DD 0x1E05F9..0x1E060B
+  m.setU16(m.dg.d20c8c0, net.me & 0xffff); // [STATIC] DD 0x1E061C (-1), 0x1E0678 (the first free name index)
+  for (let k = 0; k < 8; k++) m.setU8(m.dg.d21a7c8 + k, net.peers[k] & 0xff); // [STATIC] DD 0x1E0889 0x1E0CA0
+  m.setU8(m.g.x214604 + m.build.order.stride * net.me + m.build.order.code, 1); // [STATIC] DD 0x1E088E..0x1E089E
+  m.setU8(m.dg.d21a7b0, 0); // [STATIC] DD 0x1E08A6..0x1E08A8
+}
+// DD 0x1E0530: player-record exchange. For every player d < [0x20C8C2]: if d is me (peer state 2) my
+// record goes to every live peer (0x1E0DD0, SEND); if d is a live peer (1) its 0x42D-byte record is
+// received into record d (0x1E0F30, RECEIVE). A failed transfer re-LISTENs (0x1E0B30, NCB only).
+function records1E0530(m, net) {
+  const n = m.i16(m.dg.d20c8c2), stride = m.build.player.stride;
+  for (let d = 0; d < n; d++) { // [STATIC] DD 0x1E0533..0x1E05B9
+    if (m.u8(m.dg.d21a7c8 + d) !== 1) continue; // [STATIC] DD 0x1E0592 (me: sends only)
+    const r = net.records?.[d];
+    if (!r) throw new Unported(0x1e0598, `network record of player ${d} not received`);
+    for (let i = 0; i < stride; i++) m.setU8(m.g.x2124cc + stride * d + i, r[i]); // [STATIC] DD 0x1E0598 0x1E0F30 RECEIVE into record d
+  }
 }
 // DD 0x1DBAF0(p, unused) (counterpart of 0x1D97C0): copy player record 0 onto
 // record p (stride 0x42D), queue order code 1 in the 25-byte order record p, and

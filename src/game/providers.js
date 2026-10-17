@@ -10,6 +10,7 @@
 //     "frame" (info.screen), "accept", "mainMenu", "debriefEntry", "debrief"
 //                               dosHandle (+ heapGlobals after frees)
 //     "brackets" | "exitTail"   { heapAfterFree } (Watcom nfree state)
+//     "net"                     DD network login results { me, peers[8], records{p: bytes} } (brackets.js run1DBA90)
 //     "startLoad"               { rncTail } (bytes past 0x234662)
 //     "missionStart" (info.n)   { alloc, dosAlloc[], heapGlobals, rncTail }
 // Input provider interface:
@@ -53,6 +54,7 @@ export class DefaultEnv {
       case "frame": return withHandle(info.screen === "map" ? d.mapFree : info.screen === "brief" ? d.briefFree : {});
       case "accept": return withHandle(d.acceptFree);
       case "brackets": return d.brackets;
+      case "net": return game?.net?.login?.(game) ?? {}; // live transport (none: run1DBA90 stays Unported)
       case "exitTail": return d.exitTail;
       case "startLoad": return d.startLoad;
       case "missionStart": {
