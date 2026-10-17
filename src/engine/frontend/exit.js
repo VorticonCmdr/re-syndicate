@@ -145,7 +145,7 @@ export function run1D8700(m, p) {
         }
       }
     }
-    if (m.i16(ped + 0x14) < 0) { // [WF] MAIN 0x1D8A2B..0x1D8A33 dead agent. UNVERIFIED (no recording)
+    if (m.i16(ped + 0x14) < 0) { // [WF] MAIN 0x1D8A2B..0x1D8A33 dead agent (replayed exact: game/traces/go-lose)
       // BUILD: stride
       m.setU16((m.g.x2124cc + 0x11e) + s, 0xffff); // [WF] MAIN 0x1D8A70
       // BUILD: stride
