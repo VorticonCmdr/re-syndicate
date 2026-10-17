@@ -1,4 +1,4 @@
-import { run1E0310 } from "./passhead.js";
+import { run1E0310, run1E30E0net } from "./passhead.js";
 // MAIN 0x1C4610: mission objective check, called at 0x1C4296 right after
 // the pacer returns at the sync point. Drafted by a subagent from disassembly
 // ([WF]). Objective records: 8 x 14 bytes at 0x233E6A (level block):
@@ -256,7 +256,7 @@ function netCheckDD(m, ctx) {
     for (let p = first; p >>> 0 < (m.g.x220140 + PED_SIZE * (m.u8(pr + 0xb5) + 4)) >>> 0; p += PED_SIZE) // [STATIC] DD 0x1C5F8C..0x1C5FBD
       if (m.u8(p + 0xb) & 1) dead++;
     if ((dead & 0xffff) === 4) lose1C44F0(m, ctx); // [STATIC] DD 0x1C5FBF..0x1C5FC5 (0x1C5D50 = base 0x1C44F0)
-    if (m.u8(m.g.x214b28) !== 0) throw new Unported(0x1c5fd7, "DD network mission won (0x1C5DE0, 0x1E30E0 network texts)"); // [STATIC] DD 0x1C5FCA..0x1C5FD7
+    if (m.u8(m.g.x214b28) !== 0) won1C5DE0(m, ctx); // [STATIC] DD 0x1C5FCA..0x1C5FD7
     return;
   }
   if (bl & 4) { // [STATIC] DD 0x1C5FE4..0x1C6014: lost: leave after the song (or 0x240 ticks without music)
@@ -269,6 +269,17 @@ function netCheckDD(m, ctx) {
   while (m.u8(m.g.x2122ed) === 1 || m.u8(m.g.x2122b5) === 1) // [STATIC] DD 0x1C6046..0x1C6056 (spin until released)
     if (!ctx?.isrWait?.()) throw new Unported(0x1c6048, "network objective check spins until SPACE/ESC are released; no key event supplied");
   m.setU8(myCode, 2); // [STATIC] DD 0x1C6058..0x1C6068
+}
+// DD 0x1C5DE0: network mission won (called only from the network check). Once ([0x214B2C] & 6
+// clear): the network panel lines (0x1E30E0 with [0x214B75] set), [0x214B2C] |= 2, the tick copy
+// [0x21037C] = [0x214B08] (in-pass read, as 0x1C4560) and [0x210384] = 1; no sound and no
+// [0x20935C] store, unlike 0x1C5DA0. [STATIC] DD 0x1C5DE0..0x1C5E0A
+function won1C5DE0(m, ctx) {
+  if (m.u8(m.g.x214b2c) & 6) return; // [STATIC] DD 0x1C5DE0..0x1C5DE7
+  run1E30E0net(m); // [STATIC] DD 0x1C5DE9
+  m.setU8(m.g.x214b2c, m.u8(m.g.x214b2c) | 2); // [STATIC] DD 0x1C5DEE
+  setU32(m, m.g.x21037c, ctx?.tickAt?.(0x1c4560) ?? u32(m, m.g.x214b08)); // [STATIC] DD 0x1C5DF5..0x1C5DFF
+  setU32(m, m.g.x210384, 1); // [STATIC] DD 0x1C5DFA / 0x1C5E04
 }
 function win1C4540(m, ctx) {
   if (m.u8(m.g.x214b2c) & 6) return; // [STATIC] MAIN 0x1C4540..0x1C4547; [WF] DD 0x1C5DA0..0x1C5DA7

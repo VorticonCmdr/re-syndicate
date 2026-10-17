@@ -55,5 +55,29 @@
  },
  "d2143f0": {
   "why": "[WF] DD-only backup block swapped with the live one by 0x206B89 (byte-swap, n&3==1 swaps n-1 bytes) at the DD world-map entry 0x1DE6ED..0x1DE748 when [0x20CB94] == 1, and read/written by DD save/load 0x1EF270/0x1EF390 (pushes at 0x1EF330..0x1EF356 / 0x1EF485..0x1EF4AB); weapon table backup of g.x20bc24 (0x2724 bytes, swap at 0x1DE704..0x1DE713; d214401 = this + 0x11)"
+ },
+ "d20bc44": {
+  "why": "[STATIC] DD-only dword table (3 language pointers: \"AGENT KILLED\" / \"AGENT TUE\" / \"AGENTE UCCISO\"), read by the network branch of DD 0x1E30E0 (0x1E30ED..0x1E30F2, [EAX*4 + 0x20BC44], AL = language [0x216D09]) as the first panel line into x214594. Base 0x1E0310 has no network branch; the linear DD-base offset of the neighbouring 0x20BCD4 (= x208498) lands on base country names, so there is no base counterpart."
+ },
+ "d20bc50": {
+  "why": "[STATIC] DD-only dword table (\"GAME ACTIVE\" / \"JEU ACTIVE\" / \"GIOCO ATTIVO\"), read by the network branch of DD 0x1E30E0 (0x1E310E, [EAX*4 + 0x20BC50]) as the second panel line into x2145a4. No base counterpart (as d20bc44)."
+ },
+ "d21a7e0": {
+  "why": "[STATIC] DD-only: network DOS buffer descriptor, first buffer of 0x1E1250 [STATIC] DD 0x1E129F (same layout as 0x21A7D4) ([PROVEN] by game/traces/dd-netboot1, ledger)"
+ },
+ "d21a7d4": {
+  "why": "[STATIC] DD-only: network DOS buffer descriptor (real-mode segment +0, offset dword +2, selector +6) filled by 0x1E1F60 (DPMI 0x100), second buffer [STATIC] DD 0x1E12B2 ([PROVEN] by game/traces/dd-netboot1, ledger)"
+ },
+ "d21a7ec": {
+  "why": "[STATIC] DD-only: network DOS block table: 8 x 6 bytes (offset dword, selector word at +4) from 0x1E13C0 [STATIC] DD 0x1E12C4..0x1E1304 ([PROVEN] by game/traces/dd-netboot1, ledger)"
+ },
+ "d21a9c0": {
+  "why": "[STATIC] DD-only: network buffer size word := 0x800 [STATIC] DD 0x1E1306..0x1E130A ([PROVEN] by game/traces/dd-netboot1, ledger)"
+ },
+ "d20c8cc": {
+  "why": "[STATIC] DD-only: login once-guard byte, := 0 by the own network leave 0x1E1030 [STATIC] DD 0x1E105A ([PROVEN] by game/traces/mpleave-*, ledger)"
+ },
+ "d21a7c8": {
+  "why": "[STATIC] DD-only: network peer-state table, 8 bytes (2 = me, nonzero = live peer), rebuilt from the NCB states by 0x1E0CA0 [STATIC] DD 0x1E0CB1, read by 0x1E0500 ([PROVEN] by game/traces/mpleave-*, ledger)"
  }
 }

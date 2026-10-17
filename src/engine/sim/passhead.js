@@ -328,6 +328,13 @@ export function run1E0310(m) {
   centred(m, m.g.x214594, text(m, m.g.x208498)); // [STATIC] MAIN 0x1E0310..0x1E0325
   centred(m, m.g.x2145a4, text(m, m.g.x2084a4)); // [STATIC] MAIN 0x1E032A..0x1E0341
 }
+// DD 0x1E30E0 with the network flag [0x214B75] set (DD 0x1E30E2..0x1E3116 / 0x1E3143..0x1E3148): the
+// same two panel lines from the network tables DD 0x20BC44 / 0x20BC50 (language-indexed; DD-only
+// literals, no base counterpart is read by base 0x1E0310). [STATIC] DD_MAIN.canon.bin
+export function run1E30E0net(m) {
+  centred(m, m.g.x214594, text(m, m.dg.d20bc44)); // [STATIC] DD 0x1E30EB..0x1E30FF
+  centred(m, m.g.x2145a4, text(m, m.dg.d20bc50)); // [STATIC] DD 0x1E3104..0x1E3148
+}
 function f1E03C0(m, str, n) {
   centred(m, m.g.x214584, str); // [WF] MAIN 0x1E03C9..0x1E03CE
   m.setU16(m.g.x2093ac, n & 0xffff); // [WF] MAIN 0x1E03DA

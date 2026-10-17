@@ -49,6 +49,7 @@ const walkDg = (d) => {
   }
 };
 walkDg("src");
+walkDg("tools"); // also the replay tools (e.g. replay-pass.js reads m.dg.d21a7c8)
 const ddOnly = JSON.parse(readFileSync("tools/data/dd-only-globals.json", "utf8"));
 for (const n of ddOnlyUsed) if (!ddOnly[n]) throw new Error(`${n} used under src/ but not listed in tools/data/dd-only-globals.json`);
 const names = [...used].sort((a, b) => a - b);
