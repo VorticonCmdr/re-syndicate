@@ -345,6 +345,14 @@ class RecordedSession {
     for (const r of keys) p[r.seq] = (r.eax & 0x80) ? "title" : "preflic";
     const lastPress = presses.length ? presses[presses.length - 1].seq : Infinity;
     for (const r of rows.filter((r) => r.name === "mouse")) p[r.seq] = r.seq < lastPress && presses.length > 1 ? "load" : "wait";
+    // A press before any key, with keys and further presses after it (mpfe-8386: scripted clicks and F4
+    // sent while the title ran): that first press stopped the title FLIC, the rest arrived with the click
+    // latch still set (the live click position stays the first press's, the scancode byte the last key),
+    // i.e. while mscrenup played. Input timing (environment); validated by the enterScreen dump.
+    const inputs = rows.filter((r) => r.name === "key" || r.name === "mouse");
+    if (inputs.length && inputs[0].name === "mouse" && (inputs[0].event.mask & 2) && keys.length && presses.length > 1) {
+      for (const r of inputs) p[r.seq] = r === inputs[0] ? "title" : "mscrenup";
+    }
     return p;
   }
   // Input rows of the current segment not delivered yet (the rows of a
