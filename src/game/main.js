@@ -14,7 +14,8 @@
 //  - saves (load/save screen): IndexedDB, preloaded before the game starts (saves.js)
 //  - pacing with setTimeout: { ticks72 } from the previous pacer call,
 //    { hundredths } on an 18.2 Hz DOS clock, { free } one 72 Hz tick
-import { Disc } from "../disc.js";
+import { Disc, DirectoryAssets } from "../disc.js";
+import { folderSource } from "./source.js";
 import { buildOf } from "../engine/builds.js";
 import { mainImage } from "../engine/exe.js";
 import { missionFileName } from "../engine/assets.js";
@@ -68,28 +69,29 @@ $("mp-host").addEventListener("click", hostGame);
 $("mp-join").addEventListener("click", joinGame);
 $("mp-go").addEventListener("click", () => {
   if (session?.host && session.n === null) session.start();
-  start(!$("cd").files.length, session).catch((e) => { console.error(e); status(`Error: ${e.message}`); });
+  start(!$("cd").files.length && !$("dir").files.length, session).catch((e) => { console.error(e); status(`Error: ${e.message}`); });
 });
 
 async function start(useLocal, net = null) {
-  let cdBytes;
+  // Game: SYNDICAT, SB16/SYNDICAT, DATADISK (American Revolt) or SB16/DATADISK; each directory holds
+  // its own MAIN.EXE and DATA/ (ledger: the SB16 executables equal the standard ones, only
+  // SOUND-0.DAT/.TAB differ). MAIN.EXE always comes from that directory.
+  const root = $("root").value;
+  const dir = root.replace(/\/DATA$/, "");
+  let disc;
   if (useLocal) {
     const r = await fetch("/__local-game/cd");
     if (!r.ok) return status("No local CD served (dev only: game/CD/Syndicate.bin).");
-    cdBytes = new Uint8Array(await r.arrayBuffer());
+    disc = new Disc(new Uint8Array(await r.arrayBuffer()));
+  } else if ($("dir").files.length) {
+    try { disc = folderSource(new DirectoryAssets($("dir").files), dir); } catch (e) { return status(e.message); }
   } else {
     const cd = $("cd").files[0];
-    if (!cd) return status("Select the CD image.");
-    cdBytes = new Uint8Array(await cd.arrayBuffer());
+    if (!cd) return status("Select the CD image or a game folder.");
+    disc = new Disc(new Uint8Array(await cd.arrayBuffer()));
   }
-  const disc = new Disc(cdBytes);
-  // Game: SYNDICAT, SB16/SYNDICAT, DATADISK (American Revolt) or SB16/DATADISK; each directory holds
-  // its own MAIN.EXE and DATA/ (ledger: the SB16 executables equal the standard ones, only
-  // SOUND-0.DAT/.TAB differ). MAIN.EXE comes from that directory on the CD unless one is picked.
-  const root = $("root").value;
-  const dir = root.replace(/\/DATA$/, "");
-  const exeFile = $("exe").files[0];
-  const exeBytes = exeFile ? new Uint8Array(await exeFile.arrayBuffer()) : await disc.raw(`${dir}/MAIN.EXE`);
+  if (!disc.has(`${dir}/MAIN.EXE`)) return status(`${dir}/MAIN.EXE is not in the selected source.`);
+  const exeBytes = await disc.raw(`${dir}/MAIN.EXE`);
   let build;
   try { build = buildOf(exeBytes); } catch { return status("Unknown MAIN.EXE (expected SYNDICAT or DATADISK MAIN.EXE of Syndicate Plus)."); }
   if ((build.id === "dd") !== dir.endsWith("DATADISK")) return status(`MAIN.EXE (${build.id === "dd" ? "American Revolt" : "Syndicate"}) does not match the chosen game data (${dir}).`);

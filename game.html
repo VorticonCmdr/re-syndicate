@@ -6,7 +6,7 @@
     <title>Syndicate Runtime Draft</title>
     <style>
       body { margin: 0; padding: 16px; background: #111; color: #ddd; font: 14px system-ui, sans-serif; }
-      canvas { cursor: none; display: block; width: min(100%, 960px); aspect-ratio: 4 / 3; image-rendering: pixelated; background: #000; margin-top: 12px; outline: none; }
+      canvas { cursor: none; display: block; width: min(100%, 960px); aspect-ratio: 4 / 3; image-rendering: pixelated; background: #000; margin: 12px auto 0; outline: none; }
       label { margin-right: 12px; }
       #status { margin-top: 8px; min-height: 1.4em; }
       fieldset { margin-top: 10px; border: 1px solid #444; }
@@ -15,7 +15,7 @@
   </head>
   <body>
     <label>CD image <input id="cd" type="file" accept=".bin,.iso" /></label>
-    <label>MAIN.EXE (optional; default: from the CD) <input id="exe" type="file" accept=".exe,.EXE" /></label>
+    <label>or game folder <input id="dir" type="file" webkitdirectory multiple /></label>
     <label>Data <select id="root">
       <option value="SYNDICAT/DATA">Syndicate (standard sound)</option>
       <option value="SB16/SYNDICAT/DATA">Syndicate (Sound Blaster 16 data)</option>
@@ -34,7 +34,7 @@
       <button id="mp-go" disabled>Start network game</button>
       <span id="mp-status">Single player. Host or join, then Start network game (choose American Revolt data); in the game press F4, pick the same number of players and level on every machine.</span>
     </fieldset>
-    <div id="status">Draft runtime: boots the original game data from your own CD and MAIN.EXE, no snapshot. Click the screen to give it keyboard focus.</div>
+    <div id="status">Draft runtime: boots the original game from your own CD image or a folder with its files (the CD's contents, or one game directory with MAIN.EXE and DATA/), no snapshot. Click the screen to give it keyboard focus.</div>
     <canvas id="screen" width="640" height="480" tabindex="0"></canvas>
     <script type="module" src="./src/game/main.js"></script>
   </body>
